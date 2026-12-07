@@ -1,0 +1,163 @@
+<!-- docs/users.html -->
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen User - SDS Management</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar { background: #e0f2fe; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; gap: 10px; }
+    .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+    .nav-links a.active { background: #0284c7; color: #fff; }
+    .container { max-width: 1320px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"], input[type="password"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    .btn { padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-red { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    th { background: #e0f2fe; color: #0369a1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav-links">
+      <a href="index.html">Data &amp; Request SDS</a>
+      <a href="master-org.html">Master Org &amp; Line</a>
+      <a href="users.html" class="active">Users</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h3>Tambah User Baru</h3>
+      <form id="create-user-form" class="inline">
+        <input type="text" id="usr-nik" required placeholder="NIK" />
+        <input type="text" id="usr-name" required placeholder="Nama Lengkap" />
+        <select id="usr-role">
+          <option value="user">user</option>
+          <option value="admin">admin</option>
+        </select>
+
+        <select id="usr-divisi"></select>
+        <select id="usr-departemen"></select>
+        <select id="usr-line"></select>
+        <select id="usr-plant"></select>
+        <select id="usr-gedung"></select>
+        <select id="usr-lokasi"></select>
+
+        <input type="password" id="usr-password" required placeholder="Password (min 4)" />
+        <button type="submit" class="btn">Simpan User</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Daftar User</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>NIK</th>
+            <th>Nama</th>
+            <th>Role</th>
+            <th>Divisi / Departemen / Line</th>
+            <th>Plant / Gedung / Lokasi</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { gasGet, gasPost } from './assets/api.js';
+    import { bindThreeLevelCascade, fillSelect } from './assets/cascade.js';
+
+    async function loadUsersPage() {
+      const data = await gasGet({ action: 'bootstrap' });
+      const m = data.masters;
+      const divMap = Object.fromEntries((m.divisi || []).map(x => [String(x.id), x.nama_divisi]));
+      const depMap = Object.fromEntries((m.departemen || []).map(x => [String(x.id), x.nama_departemen]));
+      const lineMap = Object.fromEntries((m.line || []).map(x => [String(x.id), x.nama_line]));
+      const pMap = Object.fromEntries((m.plant || []).map(x => [String(x.id), x.nama_plant]));
+      const gMap = Object.fromEntries((m.gedung || []).map(x => [String(x.id), x.nama_gedung]));
+      const lMap = Object.fromEntries((m.lokasi || []).map(x => [String(x.id), x.nama_lokasi]));
+
+      fillSelect(document.getElementById('usr-divisi'), m.divisi || [], 'nama_divisi', '-- Divisi --');
+      bindThreeLevelCascade({
+        level1El: document.getElementById('usr-divisi'),
+        level2El: document.getElementById('usr-departemen'),
+        level3El: document.getElementById('usr-line'),
+        items2: m.departemen || [],
+        parentKey2: 'divisi_id',
+        placeholder2: '-- Departemen --',
+        items3: m.line || [],
+        parentKey3: 'departemen_id',
+        placeholder3: '-- Line --'
+      });
+
+      fillSelect(document.getElementById('usr-plant'), m.plant || [], 'nama_plant', '-- Plant --');
+      bindThreeLevelCascade({
+        level1El: document.getElementById('usr-plant'),
+        level2El: document.getElementById('usr-gedung'),
+        level3El: document.getElementById('usr-lokasi'),
+        items2: m.gedung || [],
+        parentKey2: 'plant_id',
+        placeholder2: '-- Gedung --',
+        items3: m.lokasi || [],
+        parentKey3: 'gedung_id',
+        placeholder3: '-- Lokasi --'
+      });
+
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = (data.users || []).map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td><strong>${u.nik}</strong></td>
+          <td>${u.name}</td>
+          <td>${u.role}</td>
+          <td>${divMap[String(u.divisi_id)] || '-'} / ${depMap[String(u.departemen_id)] || '-'} / <strong>${lineMap[String(u.line_id)] || '-'}</strong></td>
+          <td>${pMap[String(u.plant_id)] || '-'} / ${gMap[String(u.gedung_id)] || '-'} / ${lMap[String(u.lokasi_id)] || '-'}</td>
+          <td>
+            ${String(u.nik) !== '123456'
+              ? `<button type="button" class="btn btn-red" data-del-usr="${u.id}">Delete</button>`
+              : '<span style="font-size:12px; color:#0284c7;">Protected</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await gasPost({
+        action: 'user_create',
+        nik: document.getElementById('usr-nik').value,
+        name: document.getElementById('usr-name').value,
+        role: document.getElementById('usr-role').value,
+        divisi_id: document.getElementById('usr-divisi').value,
+        departemen_id: document.getElementById('usr-departemen').value,
+        line_id: document.getElementById('usr-line').value,
+        plant_id: document.getElementById('usr-plant').value,
+        gedung_id: document.getElementById('usr-gedung').value,
+        lokasi_id: document.getElementById('usr-lokasi').value,
+        password: document.getElementById('usr-password').value
+      });
+      e.target.reset();
+      await loadUsersPage();
+    });
+
+    document.getElementById('users-tbody').addEventListener('click', async (e) => {
+      const uid = e.target.getAttribute('data-del-usr');
+      if (uid && confirm('Hapus user ini?')) {
+        await gasPost({ action: 'user_delete', user_id: uid });
+        await loadUsersPage();
+      }
+    });
+
+    loadUsersPage();
+  </script>
+</body>
+</html>

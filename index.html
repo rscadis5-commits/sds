@@ -1,0 +1,406 @@
+<!-- docs/index.html -->
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database &amp; Upload SDS</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar { background: #e0f2fe; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+    .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #fff; }
+    .container { max-width: 1320px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"], input[type="number"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    .btn { padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn-green { background: #16a34a; }
+    .btn-gray { background: #e0f2fe; color: #0369a1; }
+    .btn-red { background: #dc2626; }
+    .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    .tab-btn { padding: 8px 14px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #0f172a; color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    th { background: #e0f2fe; color: #0369a1; }
+    .req-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; margin-top: 14px; background: #f8fafc; }
+    .req-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+    .qr-box { display: inline-flex; flex-direction: column; align-items: center; background: #fff; border: 2px solid #0f172a; border-radius: 8px; padding: 10px; }
+    .muted { color: #0284c7; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav-links">
+      <a href="index.html" class="active">Data &amp; Request SDS</a>
+      <a href="master-org.html">Master Org &amp; Line</a>
+      <a href="users.html">Users</a>
+    </nav>
+    <div id="user-badge" class="inline"></div>
+  </header>
+
+  <main class="container">
+    <div id="flash-box" style="display:none; background:#e0f2fe; border:1px solid #7dd3fc; padding:10px; border-radius:6px; margin-bottom:12px;"></div>
+
+    <div class="card">
+      <div class="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="pdf">1. Upload SDS (PDF)</button>
+        <button type="button" class="tab-btn" data-tab="import">2. Import Existing SDS (Excel)</button>
+        <button type="button" class="tab-btn" data-tab="request">3. Request SDS &amp; QR (<span id="req-tab-count">0</span>)</button>
+      </div>
+
+      <!-- TAB 1: UPLOAD PDF -->
+      <div id="panel-pdf" class="tab-panel active">
+        <h3>Upload SDS Baru (PDF)</h3>
+        <form id="form-pdf" class="inline">
+          <select id="up-divisi"></select>
+          <select id="up-departemen"></select>
+          <select id="up-line"></select>
+          <select id="up-plant"></select>
+          <select id="up-gedung"></select>
+          <select id="up-lokasi"></select>
+          <input type="file" id="up-files" accept=".pdf" multiple required />
+          <button type="submit" class="btn">Simpan ke Database</button>
+        </form>
+      </div>
+
+      <!-- TAB 2: IMPORT EXCEL -->
+      <div id="panel-import" class="tab-panel">
+        <h3>Import Existing SDS (Excel)</h3>
+        <form id="form-import" class="inline">
+          <select id="imp-divisi"></select>
+          <select id="imp-departemen"></select>
+          <select id="imp-line"></select>
+          <select id="imp-plant"></select>
+          <select id="imp-gedung"></select>
+          <select id="imp-lokasi"></select>
+          <input type="file" id="imp-files" accept=".xlsx,.xlsm,.xls" multiple required />
+          <button type="submit" class="btn btn-green">Import &amp; Simpan Excel</button>
+        </form>
+      </div>
+
+      <!-- TAB 3: REQUEST SDS -->
+      <div id="panel-request" class="tab-panel">
+        <h3>Buat Request SDS</h3>
+        <form id="form-request">
+          <div class="inline" style="margin-bottom:10px;">
+            <select id="req-divisi"></select>
+            <select id="req-departemen"></select>
+            <select id="req-line"></select>
+            <select id="req-plant"></select>
+            <select id="req-gedung"></select>
+            <select id="req-lokasi"></select>
+            <input type="text" id="req-catatan" placeholder="Catatan request (opsional)" />
+            <button type="submit" class="btn btn-green">Submit Request &amp; Generate QR</button>
+          </div>
+          <div style="max-height:240px; overflow-y:auto; border:1px solid #bae6fd; border-radius:6px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pilih</th>
+                  <th>Nama Bahan</th>
+                  <th>Divisi / Dept / Line</th>
+                  <th>Plant / Gedung / Lokasi</th>
+                  <th>Qty</th>
+                </tr>
+              </thead>
+              <tbody id="req-select-tbody"></tbody>
+            </table>
+          </div>
+        </form>
+
+        <h3 style="margin-top:18px;">Daftar Request SDS &amp; QR</h3>
+        <div id="req-list-container"></div>
+      </div>
+    </div>
+
+    <!-- MASTER DATABASE -->
+    <div class="card">
+      <h3>Master Database (<span id="rec-count">0</span>)</h3>
+      <div class="inline">
+        <input type="text" id="flt-q" placeholder="Cari bahan, divisi, dept, line, plant..." />
+        <select id="flt-divisi"></select>
+        <select id="flt-departemen"></select>
+        <select id="flt-line"></select>
+        <select id="flt-plant"></select>
+        <select id="flt-gedung"></select>
+        <select id="flt-lokasi"></select>
+        <button type="button" id="btn-filter" class="btn">Filter</button>
+        <button type="button" id="btn-reset" class="btn btn-gray">Reset</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nama Bahan</th>
+            <th>Divisi / Departemen / Line</th>
+            <th>Plant / Gedung / Lokasi</th>
+            <th>Kode</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="db-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { gasGet, gasPost, fileToBase64, getSessionUser } from './assets/api.js';
+    import { bindThreeLevelCascade, fillSelect } from './assets/cascade.js';
+
+    let state = { records: [], requests: [], masters: {} };
+
+    function showFlash(msg) {
+      const box = document.getElementById('flash-box');
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+
+    function setupAllCascades() {
+      const m = state.masters;
+      const activeDiv = (m.divisi || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+      const activeDep = (m.departemen || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+      const activeLine = (m.line || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+      const activePlant = (m.plant || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+      const activeGedung = (m.gedung || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+      const activeLokasi = (m.lokasi || []).filter(x => x.is_active === true || String(x.is_active) === 'true');
+
+      ['up', 'imp', 'req', 'flt'].forEach(prefix => {
+        const isFlt = prefix === 'flt';
+        fillSelect(document.getElementById(`${prefix}-divisi`), activeDiv, 'nama_divisi', isFlt ? 'Semua Divisi' : '-- Pilih Divisi --');
+        bindThreeLevelCascade({
+          level1El: document.getElementById(`${prefix}-divisi`),
+          level2El: document.getElementById(`${prefix}-departemen`),
+          level3El: document.getElementById(`${prefix}-line`),
+          items2: activeDep,
+          parentKey2: 'divisi_id',
+          placeholder2: isFlt ? 'Semua Departemen' : '-- Pilih Departemen --',
+          items3: activeLine,
+          parentKey3: 'departemen_id',
+          placeholder3: isFlt ? 'Semua Line' : '-- Pilih Line --'
+        });
+
+        fillSelect(document.getElementById(`${prefix}-plant`), activePlant, 'nama_plant', isFlt ? 'Semua Plant' : '-- Pilih Plant --');
+        bindThreeLevelCascade({
+          level1El: document.getElementById(`${prefix}-plant`),
+          level2El: document.getElementById(`${prefix}-gedung`),
+          level3El: document.getElementById(`${prefix}-lokasi`),
+          items2: activeGedung,
+          parentKey2: 'plant_id',
+          placeholder2: isFlt ? 'Semua Gedung' : '-- Pilih Gedung --',
+          items3: activeLokasi,
+          parentKey3: 'gedung_id',
+          placeholder3: isFlt ? 'Semua Lokasi' : '-- Pilih Lokasi --'
+        });
+      });
+    }
+
+    function renderDatabaseTable() {
+      const q = document.getElementById('flt-q').value.trim().toLowerCase();
+      const dVal = document.getElementById('flt-divisi').value;
+      const depVal = document.getElementById('flt-departemen').value;
+      const lVal = document.getElementById('flt-line').value;
+      const pVal = document.getElementById('flt-plant').value;
+      const gVal = document.getElementById('flt-gedung').value;
+      const locVal = document.getElementById('flt-lokasi').value;
+
+      const filtered = state.records.filter(r => {
+        if (dVal && String(r.divisi_id) !== dVal) return false;
+        if (depVal && String(r.departemen_id) !== depVal) return false;
+        if (lVal && String(r.line_id) !== lVal) return false;
+        if (pVal && String(r.plant_id) !== pVal) return false;
+        if (gVal && String(r.gedung_id) !== gVal) return false;
+        if (locVal && String(r.lokasi_id) !== locVal) return false;
+        if (q) {
+          const hay = `${r.nama_bahan} ${r.kode_produk} ${r.nama_divisi} ${r.nama_departemen} ${r.nama_line} ${r.nama_plant} ${r.nama_gedung} ${r.nama_lokasi}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('rec-count').textContent = filtered.length;
+      const tbody = document.getElementById('db-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6">Belum ada data.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${r.id}</td>
+          <td><strong>${r.nama_bahan}</strong><br><span class="muted">${r.source_file || ''}</span></td>
+          <td>${r.nama_divisi} / ${r.nama_departemen}<br><span class="muted">Line: ${r.nama_line || '-'}</span></td>
+          <td>${r.nama_plant}<br><span class="muted">${r.nama_gedung} → ${r.nama_lokasi}</span></td>
+          <td>${r.kode_produk || '-'}</td>
+          <td class="inline">
+            ${r.drive_url ? `<a href="${r.drive_url}" target="_blank" class="btn btn-gray">File Drive</a>` : ''}
+            <button type="button" class="btn btn-red" data-del-rec="${r.id}">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderRequestSection() {
+      const selTbody = document.getElementById('req-select-tbody');
+      selTbody.innerHTML = state.records.map(r => `
+        <tr>
+          <td><input type="checkbox" class="req-cb" value="${r.id}" /></td>
+          <td><strong>${r.nama_bahan}</strong></td>
+          <td>${r.nama_divisi} / ${r.nama_departemen} / ${r.nama_line || '-'}</td>
+          <td>${r.nama_plant} / ${r.nama_gedung} / ${r.nama_lokasi}</td>
+          <td><input type="number" id="qty-${r.id}" value="1" min="1" style="width:65px;" /></td>
+        </tr>
+      `).join('') || '<tr><td colspan="5">Belum ada data SDS.</td></tr>';
+
+      document.getElementById('req-tab-count').textContent = state.requests.length;
+      const baseScanUrl = `${location.origin}${location.pathname.replace(/\/[^/]*$/, '')}/scan.html`;
+      const container = document.getElementById('req-list-container');
+
+      container.innerHTML = state.requests.map(req => {
+        const reqScanUrl = `${baseScanUrl}?mode=req&token=${encodeURIComponent(req.qr_token)}`;
+        const itemsHtml = (req.req_items || []).map(it => {
+          const itemScanUrl = `${baseScanUrl}?mode=item&token=${encodeURIComponent(it.item_qr_token)}`;
+          return `
+            <tr>
+              <td><strong>${it.nama_bahan}</strong></td>
+              <td>${it.qty_requested}</td>
+              <td><code>${it.item_qr_token}</code><br><a href="${itemScanUrl}" target="_blank" class="muted">Buka Scan Item</a></td>
+              <td><div class="qr-target" data-qr="${itemScanUrl}" data-size="96"></div></td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="req-card">
+            <div class="req-header">
+              <div>
+                <div><strong>${req.request_code}</strong> — Status: <strong>${req.status}</strong></div>
+                <div class="muted">Divisi/Dept/Line: ${req.nama_divisi} / ${req.nama_departemen} / ${req.nama_line || '-'}</div>
+                <div class="muted">Lokasi: ${req.nama_plant} → ${req.nama_gedung} → ${req.nama_lokasi}</div>
+                <div style="margin-top:8px;" class="inline">
+                  <a href="${reqScanUrl}" target="_blank" class="btn">Buka Link Scan</a>
+                  <button type="button" class="btn btn-red" data-del-req="${req.id}">Hapus Request</button>
+                </div>
+              </div>
+              <div class="qr-box">
+                <div class="qr-target" data-qr="${reqScanUrl}" data-size="130"></div>
+                <code style="font-size:11px; margin-top:4px;">${req.request_code}</code>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Item SDS</th><th>Qty</th><th>Token</th><th>QR Item</th></tr></thead>
+              <tbody>${itemsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }).join('') || '<p class="muted">Belum ada Request SDS.</p>';
+
+      document.querySelectorAll('.qr-target').forEach(el => {
+        el.innerHTML = '';
+        new QRCode(el, {
+          text: el.getAttribute('data-qr'),
+          width: Number(el.getAttribute('data-size') || 120),
+          height: Number(el.getAttribute('data-size') || 120)
+        });
+      });
+    }
+
+    async function refreshAll() {
+      const data = await gasGet({ action: 'bootstrap' });
+      state = data;
+      setupAllCascades();
+      renderDatabaseTable();
+      renderRequestSection();
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        ['pdf', 'import', 'request'].forEach(t => {
+          document.getElementById(`panel-${t}`).classList.toggle('active', t === tab);
+        });
+      });
+    });
+
+    // Submit PDF & Excel
+    async function handleUploadForm(e, prefix, actionName, inputId) {
+      e.preventDefault();
+      const fileInput = document.getElementById(inputId);
+      const files = await Promise.all(Array.from(fileInput.files).map(fileToBase64));
+      await gasPost({
+        action: actionName,
+        divisi_id: document.getElementById(`${prefix}-divisi`).value,
+        departemen_id: document.getElementById(`${prefix}-departemen`).value,
+        line_id: document.getElementById(`${prefix}-line`).value,
+        plant_id: document.getElementById(`${prefix}-plant`).value,
+        gedung_id: document.getElementById(`${prefix}-gedung`).value,
+        lokasi_id: document.getElementById(`${prefix}-lokasi`).value,
+        files
+      });
+      e.target.reset();
+      showFlash(`Berhasil menyimpan ${files.length} file ke Google Drive & Sheets.`);
+      await refreshAll();
+    }
+
+    document.getElementById('form-pdf').addEventListener('submit', e => handleUploadForm(e, 'up', 'upload_sds', 'up-files'));
+    document.getElementById('form-import').addEventListener('submit', e => handleUploadForm(e, 'imp', 'import_excel', 'imp-files'));
+
+    // Submit Request SDS
+    document.getElementById('form-request').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const items = Array.from(document.querySelectorAll('.req-cb:checked')).map(cb => ({
+        record_id: Number(cb.value),
+        qty: Number(document.getElementById(`qty-${cb.value}`)?.value || 1)
+      }));
+      if (!items.length) return alert('Pilih minimal 1 item SDS.');
+      const user = getSessionUser() || {};
+      const res = await gasPost({
+        action: 'create_request',
+        requester_nik: user.nik || '123456',
+        requester_name: user.name || 'User',
+        divisi_id: document.getElementById('req-divisi').value,
+        departemen_id: document.getElementById('req-departemen').value,
+        line_id: document.getElementById('req-line').value,
+        plant_id: document.getElementById('req-plant').value,
+        gedung_id: document.getElementById('req-gedung').value,
+        lokasi_id: document.getElementById('req-lokasi').value,
+        catatan: document.getElementById('req-catatan').value,
+        items
+      });
+      e.target.reset();
+      showFlash(`Request ${res.request_code} berhasil dibuat.`);
+      await refreshAll();
+    });
+
+    // Filter & Delete handlers
+    document.getElementById('btn-filter').addEventListener('click', renderDatabaseTable);
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      document.getElementById('flt-q').value = '';
+      setupAllCascades();
+      renderDatabaseTable();
+    });
+
+    document.body.addEventListener('click', async (e) => {
+      const recId = e.target.getAttribute('data-del-rec');
+      const reqId = e.target.getAttribute('data-del-req');
+      if (recId && confirm('Hapus data SDS ini?')) {
+        await gasPost({ action: 'delete_record', id: recId });
+        await refreshAll();
+      } else if (reqId && confirm('Hapus request SDS ini?')) {
+        await gasPost({ action: 'delete_request', request_id: reqId });
+        await refreshAll();
+      }
+    });
+
+    refreshAll().catch(err => showFlash('Gagal memuat data: ' + err.message));
+  </script>
+</body>
+</html>

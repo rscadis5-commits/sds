@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report SDS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar { background: #e0f2fe; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+    .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #fff; }
+    .container { max-width: 1320px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    .btn { padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-green { background: #16a34a; }
+    .btn-gray { background: #e0f2fe; color: #0369a1; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    th { background: #e0f2fe; color: #0369a1; }
+    @media print { .topbar, .no-print { display: none !important; } body { background: #fff; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav-links">
+      <a href="index.html">Data &amp; Request SDS</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="report.html" class="active">Report</a>
+      <a href="master-org.html">Master Org &amp; Line</a>
+      <a href="users.html">Users</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div class="inline" style="justify-content:space-between; margin-bottom:12px;">
+        <h3 style="margin:0;">Laporan SDS (<span id="rep-count">0</span> baris)</h3>
+        <div class="inline no-print">
+          <button type="button" id="btn-csv" class="btn btn-green">Export CSV (.csv)</button>
+          <button type="button" onclick="window.print()" class="btn">Cetak / Simpan PDF</button>
+        </div>
+      </div>
+
+      <div class="inline no-print">
+        <input type="text" id="r-q" placeholder="Cari bahan / kode / supplier..." />
+        <select id="r-divisi"></select>
+        <select id="r-departemen"></select>
+        <select id="r-line"></select>
+        <select id="r-plant"></select>
+        <select id="r-gedung"></select>
+        <select id="r-lokasi"></select>
+        <button type="button" id="btn-filter" class="btn">Filter</button>
+        <button type="button" id="btn-reset" class="btn btn-gray">Reset</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Divisi / Dept / Line</th>
+            <th>Plant / Gedung / Lokasi</th>
+            <th>Nama Bahan Kimia</th>
+            <th>Kode Produk</th>
+            <th>Supplier</th>
+            <th>Kata Sinyal</th>
+            <th>IMDG</th>
+            <th>Tgl Dibuat</th>
+          </tr>
+        </thead>
+        <tbody id="rep-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { gasGet } from './assets/api.js';
+    import { bindThreeLevelCascade, fillSelect } from './assets/cascade.js';
+
+    let allRecords = [];
+    let currentRows = [];
+
+    function renderRows() {
+      const q = document.getElementById('r-q').value.trim().toLowerCase();
+      const dId = document.getElementById('r-divisi').value;
+      const depId = document.getElementById('r-departemen').value;
+      const lId = document.getElementById('r-line').value;
+      const pId = document.getElementById('r-plant').value;
+      const gId = document.getElementById('r-gedung').value;
+      const locId = document.getElementById('r-lokasi').value;
+
+      currentRows = allRecords.filter(r => {
+        if (dId && String(r.divisi_id) !== dId) return false;
+        if (depId && String(r.departemen_id) !== depId) return false;
+        if (lId && String(r.line_id) !== lId) return false;
+        if (pId && String(r.plant_id) !== pId) return false;
+        if (gId && String(r.gedung_id) !== gId) return false;
+        if (locId && String(r.lokasi_id) !== locId) return false;
+        if (q) {
+          const hay = `${r.nama_bahan} ${r.kode_produk} ${r.supplier} ${r.nama_line}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('rep-count').textContent = currentRows.length;
+      document.getElementById('rep-tbody').innerHTML = currentRows.map(r => `
+        <tr>
+          <td>${r.id}</td>
+          <td>${r.nama_divisi} / ${r.nama_departemen} / <strong>${r.nama_line || '-'}</strong></td>
+          <td>${r.nama_plant} / ${r.nama_gedung} / ${r.nama_lokasi}</td>
+          <td><strong>${r.nama_bahan}</strong></td>
+          <td>${r.kode_produk || '-'}</td>
+          <td>${r.supplier || '-'}</td>
+          <td>${r.kata_sinyal || '-'}</td>
+          <td>${r.transport_imdg || '-'}</td>
+          <td>${r.tgl_dibuat || '-'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="9">Tidak ada data.</td></tr>';
+    }
+
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      const headers = ['ID', 'Divisi', 'Departemen', 'Line', 'Plant', 'Gedung', 'Lokasi', 'Nama Bahan', 'Kode Produk', 'Supplier', 'Kata Sinyal', 'IMDG', 'Tgl Dibuat'];
+      const lines = [headers.join(',')];
+      currentRows.forEach(r => {
+        const vals = [
+          r.id, r.nama_divisi, r.nama_departemen, r.nama_line || '-',
+          r.nama_plant, r.nama_gedung, r.nama_lokasi, r.nama_bahan,
+          r.kode_produk || '-', r.supplier || '-', r.kata_sinyal || '-',
+          r.transport_imdg || '-', r.tgl_dibuat || '-'
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        lines.push(vals.join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sds_report.csv';
+      a.click();
+    });
+
+    async function init() {
+      const data = await gasGet({ action: 'bootstrap' });
+      allRecords = data.records || [];
+      const m = data.masters || {};
+
+      fillSelect(document.getElementById('r-divisi'), m.divisi || [], 'nama_divisi', 'Semua Divisi');
+      bindThreeLevelCascade({
+        level1El: document.getElementById('r-divisi'),
+        level2El: document.getElementById('r-departemen'),
+        level3El: document.getElementById('r-line'),
+        items2: m.departemen || [],
+        parentKey2: 'divisi_id',
+        placeholder2: 'Semua Departemen',
+        items3: m.line || [],
+        parentKey3: 'departemen_id',
+        placeholder3: 'Semua Line'
+      });
+
+      fillSelect(document.getElementById('r-plant'), m.plant || [], 'nama_plant', 'Semua Plant');
+      bindThreeLevelCascade({
+        level1El: document.getElementById('r-plant'),
+        level2El: document.getElementById('r-gedung'),
+        level3El: document.getElementById('r-lokasi'),
+        items2: m.gedung || [],
+        parentKey2: 'plant_id',
+        placeholder2: 'Semua Gedung',
+        items3: m.lokasi || [],
+        parentKey3: 'gedung_id',
+        placeholder3: 'Semua Lokasi'
+      });
+
+      renderRows();
+    }
+
+    document.getElementById('btn-filter').addEventListener('click', renderRows);
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      document.getElementById('r-q').value = '';
+      init();
+    });
+
+    init();
+  </script>
+</body>
+</html>
