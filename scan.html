@@ -1,0 +1,69 @@
+<!-- docs/scan.html -->
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hasil Scan QR SDS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+    th { background: #f8fafc; width: 32%; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="scan-root">Memuat data QR...</div>
+  <script type="module">
+    import { gasGet } from './assets/api.js';
+    const params = new URLSearchParams(location.search);
+    const mode = params.get('mode') || 'req';
+    const token = params.get('token') || '';
+    const root = document.getElementById('scan-root');
+
+    try {
+      const action = mode === 'item' ? 'scan_item' : 'scan_req';
+      const res = await gasGet({ action, token });
+      if (res.notFound) {
+        root.innerHTML = `<h2>QR Code Tidak Ditemukan</h2><p>Token <code>${token}</code> tidak terdaftar.</p>`;
+      } else if (res.mode === 'request') {
+        const r = res.req;
+        const rowsHtml = (r.req_items || []).map(it =>
+          `<tr><td><strong>${it.nama_bahan}</strong></td><td>${it.kode_produk}</td><td>${it.qty_requested}</td><td>${it.kata_sinyal}</td><td><code>${it.item_qr_token}</code></td></tr>`
+        ).join('');
+        root.innerHTML = `
+          <span class="badge">QR REQUEST SDS</span>
+          <h2 style="margin-top:8px;">${r.request_code}</h2>
+          <table>
+            <tr><th>Status</th><td><strong>${r.status}</strong></td></tr>
+            <tr><th>Pemohon</th><td>${r.requester_name || '-'} (${r.requester_nik || '-'})</td></tr>
+            <tr><th>Lokasi</th><td>${r.nama_plant} → ${r.nama_gedung} → ${r.nama_lokasi}</td></tr>
+            <tr><th>Catatan</th><td>${r.catatan || '-'}</td></tr>
+          </table>
+          <h3 style="margin-top:18px;">Daftar Item SDS (${(r.req_items || []).length})</h3>
+          <table><thead><tr><th>Nama Bahan</th><th>Kode</th><th>Qty</th><th>Sinyal</th><th>Token</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+        `;
+      } else {
+        const it = res.item;
+        root.innerHTML = `
+          <span class="badge">QR ITEM SDS</span>
+          <h2 style="margin-top:8px;">${it.nama_bahan}</h2>
+          <table>
+            <tr><th>Kode Request</th><td><strong>${it.request_code}</strong> (${it.item_qr_token})</td></tr>
+            <tr><th>Kode Produk</th><td>${it.kode_produk}</td></tr>
+            <tr><th>Supplier</th><td>${it.supplier}</td></tr>
+            <tr><th>Lokasi Penempatan</th><td>${it.nama_plant} → ${it.nama_gedung} → ${it.nama_lokasi}</td></tr>
+            <tr><th>Kata Sinyal</th><td><strong>${it.kata_sinyal}</strong></td></tr>
+            <tr><th>Pernyataan Bahaya</th><td>${it.pernyataan_bahaya}</td></tr>
+            <tr><th>APD</th><td>Napas: ${it.apd_napas} | Tangan: ${it.apd_tangan} | Mata: ${it.apd_mata} | Kulit: ${it.apd_kulit}</td></tr>
+          </table>
+        `;
+      }
+    } catch (err) {
+      root.innerHTML = `<h2>Gagal Memuat</h2><p>${err.message}</p>`;
+    }
+  </script>
+</body>
+</html>
