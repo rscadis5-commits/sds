@@ -40,8 +40,31 @@
       padding: 16px;
       margin-bottom: 16px;
     }
+    .login-wrap {
+      min-height: calc(100vh - 90px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.08);
+    }
+    .login-card label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .login-card input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+      padding: 9px 11px;
+    }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"], input[type="number"], input[type="file"] {
+    select, input[type="text"], input[type="password"], input[type="number"], input[type="file"] {
       border: 1px solid #7dd3fc;
       border-radius: 6px;
       padding: 6px 10px;
@@ -121,7 +144,7 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="app-header" style="display:none;">
     <div class="row">
       <span class="brand">SDS Management</span>
       <nav class="nav-menu">
@@ -130,10 +153,33 @@
         <button type="button" class="nav-btn" data-page="report">Report</button>
       </nav>
     </div>
-    <button type="button" id="btn-refresh" class="btn btn-gray no-print">Refresh Data</button>
+    <div class="row no-print">
+      <span id="user-label" style="font-size:13px; font-weight:600; color:#0369a1;"></span>
+      <button type="button" id="btn-refresh" class="btn btn-gray">Refresh Data</button>
+      <button type="button" id="btn-logout" class="btn btn-gray">Logout</button>
+    </div>
   </header>
 
-  <main class="container">
+  <!-- HALAMAN LOGIN -->
+  <section id="page-login" class="login-wrap">
+    <div class="login-card">
+      <h2 style="margin:0 0 4px; color:#0369a1;">SDS Management</h2>
+      <p class="muted" style="margin:0 0 16px;">Masuk menggunakan NIK dan password</p>
+      <div id="login-flash" class="flash"></div>
+      <form id="form-login">
+        <label for="login-nik">NIK</label>
+        <input id="login-nik" type="text" required autofocus placeholder="Masukkan NIK (contoh: 123456)" />
+
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" required placeholder="Masukkan password" />
+
+        <button type="submit" id="btn-login" class="btn" style="width:100%; padding:10px;">Login</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- KONTEN APLIKASI UTAMA -->
+  <main class="container" id="app-main" style="display:none;">
     <div id="flash-box" class="flash"></div>
 
     <!-- HALAMAN 1: DATA, UPLOAD PDF, IMPORT EXCEL, REQUEST & MASTER LINE -->
