@@ -3,34 +3,39 @@ const SESSION_KEY = 'sds_session_user';
 
 let state = { records: [], requests: [], masters: {} };
 
-function getUser() {
+function initDefaultUser() {
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    if (!localStorage.getItem(SESSION_KEY)) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        nik: '123456',
+        name: 'Admin ESH',
+        role: 'admin'
+      }));
+    }
+    return JSON.parse(localStorage.getItem(SESSION_KEY));
   } catch {
-    return null;
+    return { nik: '123456', name: 'Admin ESH', role: 'admin' };
   }
 }
 
-function setUser(u) {
-  if (u) localStorage.setItem(SESSION_KEY, JSON.stringify(u));
-  else localStorage.removeItem(SESSION_KEY);
-}
-
-function flash(msg, isLogin = false) {
-  const el = document.getElementById(isLogin ? 'login-flash' : 'flash-box');
+function flash(msg) {
+  const el = document.getElementById('flash-box');
+  if (!el) return;
   el.textContent = msg;
   el.style.display = 'block';
 }
 
-function showAuthView() {
-  const u = getUser();
-  const loggedIn = Boolean(u && u.nik);
-  document.getElementById('page-login').style.display = loggedIn ? 'none' : 'flex';
-  document.getElementById('app-header').style.display = loggedIn ? 'flex' : 'none';
-  document.getElementById('app-main').style.display = loggedIn ? 'block' : 'none';
-  if (loggedIn) {
-    document.getElementById('user-label').textContent = `${u.name || 'User'} (${u.nik})`;
-  }
+function showApp() {
+  const u = initDefaultUser();
+  const loginSec = document.getElementById('page-login');
+  const headerEl = document.getElementById('app-header');
+  const mainEl = document.getElementById('app-main');
+  const userLabel = document.getElementById('user-label');
+
+  if (loginSec) loginSec.style.display = 'none';
+  if (headerEl) headerEl.style.display = 'flex';
+  if (mainEl) mainEl.style.display = 'block';
+  if (userLabel && u) userLabel.textContent = `${u.name} (${u.nik})`;
 }
 
 async function apiGet() {
@@ -211,9 +216,11 @@ function renderRequestSection() {
     </div>
   `).join('') || '<p class="muted">Belum ada request.</p>';
 
-  wrap.querySelectorAll('.qr-box').forEach(el => {
-    new QRCode(el, { text: el.dataset.qr, width: 72, height: 72 });
-  });
+  if (typeof QRCode !== 'undefined') {
+    wrap.querySelectorAll('.qr-box').forEach(el => {
+      new QRCode(el, { text: el.dataset.qr, width: 72, height: 72 });
+    });
+  }
 }
 
 function renderBars(containerId, counts) {
@@ -309,43 +316,6 @@ async function loadAll() {
   renderReport();
 }
 
-// Login & Logout
-document.getElementById('form-login').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const nik = document.getElementById('login-nik').value.trim();
-  const password = document.getElementById('login-password').value;
-  const btn = document.getElementById('btn-login');
-  btn.disabled = true;
-  btn.textContent = 'Memproses...';
-
-  try {
-    // Jika backend GAS mendukung action 'login', pakai GAS; jika belum ada di Code.gs lama, fallback NIK 123456
-    try {
-      const res = await apiPost({ action: 'login', nik, password });
-      setUser(res.user || { nik, name: 'User' });
-    } catch (err) {
-      if (nik === '123456' && password === 'admin123') {
-        setUser({ nik: '123456', name: 'Admin ESH', role: 'admin' });
-      } else {
-        throw err;
-      }
-    }
-    showAuthView();
-    await loadAll();
-  } catch (err) {
-    flash('Login gagal: ' + err.message, true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Login';
-  }
-});
-
-document.getElementById('btn-logout').addEventListener('click', () => {
-  setUser(null);
-  showAuthView();
-});
-
-// Navigasi halaman utama
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const page = btn.dataset.page;
@@ -356,7 +326,6 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
   });
 });
 
-// Sub-tab Upload PDF / Import Excel / Request
 document.querySelectorAll('.sub-tab').forEach(tab => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.subtab;
@@ -451,48 +420,4 @@ document.getElementById('dash-reset').addEventListener('click', () => {
   renderDashboard();
 });
 
-document.getElementById('rep-filter').addEventListener('click', renderReport);
-document.getElementById('rep-reset').addEventListener('click', () => {
-  document.getElementById('rep-q').value = '';
-  document.getElementById('rep-div').value = '';
-  document.getElementById('rep-dep').value = '';
-  document.getElementById('rep-line').value = '';
-  document.getElementById('rep-plt').value = '';
-  renderReport();
-});
-
-document.getElementById('rep-csv').addEventListener('click', () => {
-  const rows = getFilteredData('rep-q', 'rep-div', 'rep-dep', 'rep-line', 'rep-plt');
-  const headers = ['ID', 'Divisi', 'Departemen', 'Line', 'Plant', 'Gedung', 'Lokasi', 'Nama Bahan', 'Supplier', 'Sinyal', 'File'];
-  const csv = [headers.join(',')]
-    .concat(rows.map(r => [
-      r.id, r.nama_divisi, r.nama_departemen, r.nama_line,
-      r.nama_plant, r.nama_gedung, r.nama_lokasi, r.nama_bahan,
-      r.supplier || '-', r.kata_sinyal || '-', r.source_file || '-'
-    ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')))
-    .join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = 'sds_report.csv';
-  a.click();
-});
-
-document.getElementById('rep-print').addEventListener('click', () => window.print());
-document.getElementById('btn-refresh').addEventListener('click', () => loadAll().catch(err => flash('Error: ' + err.message)));
-
-document.body.addEventListener('click', async (e) => {
-  const sdsId = e.target.getAttribute('data-del-sds');
-  const lineId = e.target.getAttribute('data-del-line');
-  if (sdsId && confirm('Hapus data SDS ini?')) {
-    await apiPost({ action: 'delete_record', id: sdsId });
-    await loadAll();
-  } else if (lineId && confirm('Hapus Line ini?')) {
-    await apiPost({ action: 'delete_line', id: lineId });
-    await loadAll();
-  }
-});
-
-showAuthView();
-if (getUser()) {
-  loadAll().catch(err => flash('Gagal memuat data: ' + err.message));
-}
+document.getElementById('rep-filter').add
