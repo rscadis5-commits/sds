@@ -1,4 +1,4 @@
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbwu9utpZjx-RQ2qt3-RzeL5NQLspE1h9J9KuWsGiIBEgWoiJfwe9psUrzswudP9SQ9Q/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbydxyb_ETRL0kPbiBZiZl1QpPS_uL1mPtc_VzZ1eFd6tqP9t-Ysg4fLDZfdzVsdeYHe/exec';
 const SESSION_KEY = 'sds_session_user';
 
 let state = { records: [], requests: [], masters: {} };
