@@ -1,5 +1,5 @@
 // docs/assets/api.js
-const GAS_URL = 'https://script.google.com/macros/s/MASUKKAN_DEPLOYMENT_ID/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycby-CUthitUWRdZcoen7_cDoBKW4XtqzUexMcOHsmGQ5Nvz0AyrtZ73rywVgd0VahGzR/exec';
 const SESSION_KEY = 'sds_gas_user';
 
 export function getSessionUser() {
