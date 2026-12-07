@@ -1,11 +1,36 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwu9utpZjx-RQ2qt3-RzeL5NQLspE1h9J9KuWsGiIBEgWoiJfwe9psUrzswudP9SQ9Q/exec';
+const SESSION_KEY = 'sds_session_user';
 
 let state = { records: [], requests: [], masters: {} };
 
-function flash(msg) {
-  const el = document.getElementById('flash-box');
+function getUser() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function setUser(u) {
+  if (u) localStorage.setItem(SESSION_KEY, JSON.stringify(u));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+function flash(msg, isLogin = false) {
+  const el = document.getElementById(isLogin ? 'login-flash' : 'flash-box');
   el.textContent = msg;
   el.style.display = 'block';
+}
+
+function showAuthView() {
+  const u = getUser();
+  const loggedIn = Boolean(u && u.nik);
+  document.getElementById('page-login').style.display = loggedIn ? 'none' : 'flex';
+  document.getElementById('app-header').style.display = loggedIn ? 'flex' : 'none';
+  document.getElementById('app-main').style.display = loggedIn ? 'block' : 'none';
+  if (loggedIn) {
+    document.getElementById('user-label').textContent = `${u.name || 'User'} (${u.nik})`;
+  }
 }
 
 async function apiGet() {
@@ -284,6 +309,42 @@ async function loadAll() {
   renderReport();
 }
 
+// Login & Logout
+document.getElementById('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const nik = document.getElementById('login-nik').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn = document.getElementById('btn-login');
+  btn.disabled = true;
+  btn.textContent = 'Memproses...';
+
+  try {
+    // Jika backend GAS mendukung action 'login', pakai GAS; jika belum ada di Code.gs lama, fallback NIK 123456
+    try {
+      const res = await apiPost({ action: 'login', nik, password });
+      setUser(res.user || { nik, name: 'User' });
+    } catch (err) {
+      if (nik === '123456' && password === 'admin123') {
+        setUser({ nik: '123456', name: 'Admin ESH', role: 'admin' });
+      } else {
+        throw err;
+      }
+    }
+    showAuthView();
+    await loadAll();
+  } catch (err) {
+    flash('Login gagal: ' + err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Login';
+  }
+});
+
+document.getElementById('btn-logout').addEventListener('click', () => {
+  setUser(null);
+  showAuthView();
+});
+
 // Navigasi halaman utama
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -431,4 +492,7 @@ document.body.addEventListener('click', async (e) => {
   }
 });
 
-loadAll().catch(err => flash('Gagal memuat data: ' + err.message + '. Pastikan GAS_URL sudah diisi dan Web App di-deploy (Who has access: Anyone).'));
+showAuthView();
+if (getUser()) {
+  loadAll().catch(err => flash('Gagal memuat data: ' + err.message));
+}
