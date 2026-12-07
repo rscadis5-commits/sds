@@ -1,0 +1,166 @@
+<!-- docs/master-org.html -->
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Organisasi &amp; Line - SDS Management</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; padding: 16px; }
+    .card { max-width: 1120px; margin: 0 auto 16px; background: #fff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    .btn { padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-gray { background: #e0f2fe; color: #0369a1; }
+    .btn-red { background: #dc2626; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    th { background: #e0f2fe; color: #0369a1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>Master Line (Divisi → Departemen → Line)</h3>
+    <form id="add-line-form" class="inline">
+      <select id="sel-divisi">
+        <option value="">-- Filter Divisi --</option>
+      </select>
+      <select id="sel-departemen" required>
+        <option value="">-- Pilih Departemen --</option>
+      </select>
+      <input type="text" id="inp-kode-line" placeholder="Kode Line (mis. LINE-08)" required />
+      <input type="text" id="inp-nama-line" placeholder="Nama Line" required />
+      <input type="text" id="inp-ket-line" placeholder="Keterangan (opsional)" />
+      <button type="submit" class="btn">Tambah Line</button>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Divisi</th>
+          <th>Departemen</th>
+          <th>Kode Line</th>
+          <th>Nama Line</th>
+          <th>Keterangan</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="line-tbody">
+        <tr><td colspan="8">Memuat data...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script type="module">
+    import { gasGet, gasPost } from './assets/api.js';
+
+    const divEl = document.getElementById('sel-divisi');
+    const depEl = document.getElementById('sel-departemen');
+    const tbody = document.getElementById('line-tbody');
+
+    let divList = [];
+    let depList = [];
+    let lineList = [];
+
+    function renderDepartemenOptions(selectedDepId = '') {
+      const dVal = divEl.value;
+      depEl.innerHTML = '<option value="">-- Pilih Departemen --</option>';
+      const filteredDeps = dVal
+        ? depList.filter(dep => String(dep.divisi_id) === String(dVal))
+        : depList;
+
+      filteredDeps.forEach(dep => {
+        const opt = document.createElement('option');
+        opt.value = dep.id;
+        opt.textContent = dep.nama_departemen;
+        if (selectedDepId && String(dep.id) === String(selectedDepId)) opt.selected = true;
+        depEl.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const divMap = Object.fromEntries(divList.map(d => [String(d.id), d.nama_divisi]));
+      const depMap = Object.fromEntries(depList.map(dep => [String(dep.id), dep]));
+
+      if (!lineList.length) {
+        tbody.innerHTML = '<tr><td colspan="8">Belum ada data Line.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lineList.map(ln => {
+        const dep = depMap[String(ln.departemen_id)] || {};
+        const namaDiv = divMap[String(dep.divisi_id)] || '-';
+        const namaDep = dep.nama_departemen || '-';
+        const active = ln.is_active === true || String(ln.is_active).toLowerCase() === 'true';
+
+        return `
+          <tr>
+            <td>${ln.id}</td>
+            <td>${namaDiv}</td>
+            <td>${namaDep}</td>
+            <td><code>${ln.kode_line}</code></td>
+            <td><strong>${ln.nama_line}</strong></td>
+            <td>${ln.keterangan || '-'}</td>
+            <td>${active ? 'Aktif' : 'Nonaktif'}</td>
+            <td class="inline">
+              <button type="button" class="btn btn-gray" data-toggle="${ln.id}">Toggle</button>
+              <button type="button" class="btn btn-red" data-del="${ln.id}">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadData() {
+      const data = await gasGet({ action: 'bootstrap' });
+      divList = data.masters.divisi || [];
+      depList = data.masters.departemen || [];
+      lineList = data.masters.line || [];
+
+      divEl.innerHTML = '<option value="">-- Filter Divisi --</option>';
+      divList.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.nama_divisi;
+        divEl.appendChild(opt);
+      });
+
+      renderDepartemenOptions();
+      renderTable();
+    }
+
+    divEl.addEventListener('change', () => renderDepartemenOptions());
+
+    document.getElementById('add-line-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await gasPost({
+        action: 'line_add',
+        departemen_id: depEl.value,
+        kode_line: document.getElementById('inp-kode-line').value,
+        nama_line: document.getElementById('inp-nama-line').value,
+        keterangan: document.getElementById('inp-ket-line').value
+      });
+      e.target.reset();
+      await loadData();
+    });
+
+    tbody.addEventListener('click', async (e) => {
+      const toggleId = e.target.getAttribute('data-toggle');
+      const delId = e.target.getAttribute('data-del');
+      if (toggleId) {
+        await gasPost({ action: 'line_toggle', line_id: toggleId });
+        await loadData();
+      } else if (delId && confirm('Hapus Line ini?')) {
+        await gasPost({ action: 'line_delete', line_id: delId });
+        await loadData();
+      }
+    });
+
+    loadData().catch(err => {
+      tbody.innerHTML = `<tr><td colspan="8">Gagal memuat: ${err.message}</td></tr>`;
+    });
+  </script>
+</body>
+</html>
