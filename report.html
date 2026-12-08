@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Report SDS</title>
+  <title>Report SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
     .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -12,43 +12,62 @@
     .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
-    .container { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
-    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-    .btn { display: inline-block; padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #0369a1; }
+    .btn-green { background: #16a34a; }
+    .btn-green:hover { background: #15803d; }
     .btn-gray { background: #7dd3fc; color: #0c4a6e; }
+    .btn-gray:hover { background: #38bdf8; color: #ffffff; }
     .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    select, input[type="text"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 7px; text-align: left; }
     th { background: #e0f2fe; color: #0369a1; }
-    @media print { .topbar, #report-filter-form, .no-print { display: none !important; } }
+    @media print {
+      .topbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: 0; padding: 0; }
+    }
   </style>
 </head>
 <body>
   <div id="topbar-mount"></div>
+
   <main class="container">
-    <div class="card">
-      <div class="inline" style="justify-content:space-between; margin-bottom:12px;">
-        <h3 id="rep-title" style="margin:0;">Laporan SDS (0 baris)</h3>
-        <div class="inline no-print">
-          <button type="button" class="btn" onclick="downloadCsv()">Export CSV (.csv)</button>
-          <button type="button" class="btn" onclick="window.print()">Print / Simpan PDF</button>
-        </div>
-      </div>
-      <form id="report-filter-form" class="inline" style="margin-bottom:14px;">
-        <input type="text" id="r-q" placeholder="Cari bahan / kode / supplier..." />
+    <div class="card no-print">
+      <h3 style="margin-top:0;">Filter Laporan SDS</h3>
+      <form id="report-filter-form" class="inline">
+        <input type="text" id="r-q" placeholder="Cari bahan / kode / supplier..." style="width:210px;" />
         <select id="r-plant"></select>
         <select id="r-gedung"></select>
+        <select id="r-line"></select>
         <select id="r-lokasi"></select>
-        <button type="submit" class="btn">Filter</button>
-        <button type="button" class="btn btn-gray" id="r-reset">Reset</button>
+        <button type="submit" class="btn">Tampilkan</button>
+        <button type="button" class="btn btn-gray" onclick="resetReportFilter()">Reset</button>
+        <button type="button" class="btn btn-green" onclick="exportCsv()">Export CSV</button>
+        <button type="button" class="btn btn-gray" onclick="window.print()">Print</button>
       </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Rekap Data SDS (<span id="rep-count">0</span>)</h3>
       <table>
         <thead>
           <tr>
-            <th>ID</th><th>Plant</th><th>Gedung</th><th>Lokasi</th>
-            <th>Nama Bahan Kimia</th><th>Kode Produk</th><th>Supplier</th>
-            <th>Kata Sinyal</th><th>IMDG Transport</th><th>Tgl Dibuat</th>
+            <th>No</th>
+            <th>Nama Bahan</th>
+            <th>Kode Produk</th>
+            <th>Supplier</th>
+            <th>Kata Sinyal</th>
+            <th>Divisi / Dept</th>
+            <th>Plant</th>
+            <th>Gedung</th>
+            <th>Line</th>
+            <th>Lokasi</th>
+            <th>Pernyataan Bahaya</th>
+            <th>Penyimpanan</th>
           </tr>
         </thead>
         <tbody id="rep-tbody"></tbody>
@@ -60,77 +79,101 @@
   <script>
     requireAuthOrRedirect();
     document.getElementById("topbar-mount").innerHTML = renderTopbar("report");
-    let CURRENT_ROWS = [];
 
-    function downloadCsv() {
-      const headers = ["ID","Plant","Gedung","Lokasi","Divisi","Departemen","Nama Bahan Kimia","Kode Produk","Supplier","Kata Sinyal","IMDG Transport","Tgl Dibuat"];
-      const lines = [headers.join(",")];
-      CURRENT_ROWS.forEach((r) => {
-        const cols = [
-          r.id, r.nama_plant || "-", r.nama_gedung || "-", r.nama_lokasi || "-",
-          r.nama_divisi || "-", r.nama_departemen || "-", r.nama_bahan || "-",
-          r.kode_produk || "-", r.supplier || "-", r.kata_sinyal || "-",
-          r.transport_imdg || "-", r.tgl_dibuat || "-"
-        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
-        lines.push(cols.join(","));
-      });
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "sds_report.csv";
-      a.click();
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
+    let REPORT_ROWS = [];
+    let facBound = false;
+
+    function getReportParams() {
+      return {
+        q: document.getElementById("r-q").value.trim(),
+        plant_id: document.getElementById("r-plant").value,
+        gedung_id: document.getElementById("r-gedung").value,
+        line_id: document.getElementById("r-line").value,
+        lokasi_id: document.getElementById("r-lokasi").value
+      };
     }
 
-    async function loadReport(params = {}) {
-      const res = await callApi("report", params, "GET");
-      if (!res.ok) return;
-      CURRENT_ROWS = res.records || [];
-      document.getElementById("rep-title").textContent = `Laporan SDS (${CURRENT_ROWS.length} baris)`;
+    function renderReportTable() {
+      document.getElementById("rep-count").textContent = REPORT_ROWS.length;
+      const tbody = document.getElementById("rep-tbody");
+      if (!REPORT_ROWS.length) {
+        tbody.innerHTML = `<tr><td colspan="12">Tidak ada data laporan.</td></tr>`;
+        return;
+      }
 
-      const m = res.masters || { plant: [], gedung: [], lokasi: [] };
-      const pSel = document.getElementById("r-plant");
-      const gSel = document.getElementById("r-gedung");
-      const lSel = document.getElementById("r-lokasi");
-      pSel.innerHTML = `<option value="">Semua Plant</option>` + m.plant.map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
-      const allGdgs = m.gedung.map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
-      const allLocs = m.lokasi.map((l) => ({ id: l.id, label: l.nama_lokasi, parent_id: l.gedung_id }));
-      pSel.onchange = () => {
-        populateCascade(pSel, gSel, "Semua Gedung", allGdgs);
-        populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-      };
-      gSel.onchange = () => populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-      populateCascade(pSel, gSel, "Semua Gedung", allGdgs);
-      populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-
-      document.getElementById("rep-tbody").innerHTML = CURRENT_ROWS.length
-        ? CURRENT_ROWS.map((r) => `
+      tbody.innerHTML = REPORT_ROWS.map((r, idx) => {
+        const org = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
+        return `
           <tr>
-            <td>${r.id}</td>
+            <td>${idx + 1}</td>
+            <td><strong>${escapeHtml(r.nama_bahan || "-")}</strong></td>
+            <td>${escapeHtml(r.kode_produk || "-")}</td>
+            <td>${escapeHtml(r.supplier || "-")}</td>
+            <td>${escapeHtml(r.kata_sinyal || "-")}</td>
+            <td>${escapeHtml(org)}</td>
             <td>${escapeHtml(r.nama_plant || "-")}</td>
             <td>${escapeHtml(r.nama_gedung || "-")}</td>
+            <td>${escapeHtml(r.nama_line || "-")}</td>
             <td>${escapeHtml(r.nama_lokasi || "-")}</td>
-            <td><strong>${escapeHtml(r.nama_bahan)}</strong></td>
-            <td>${escapeHtml(r.kode_produk)}</td>
-            <td>${escapeHtml(r.supplier)}</td>
-            <td>${escapeHtml(r.kata_sinyal)}</td>
-            <td>${escapeHtml(r.transport_imdg)}</td>
-            <td>${escapeHtml(r.tgl_dibuat)}</td>
-          </tr>`).join("")
-        : `<tr><td colspan="10">Belum ada data SDS.</td></tr>`;
+            <td>${escapeHtml(r.pernyataan_bahaya || "-")}</td>
+            <td>${escapeHtml(r.penyimpanan || "-")}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function loadReport() {
+      const res = await callApi("report", getReportParams(), "GET");
+      if (!res.ok) return;
+      MASTERS = res.masters || MASTERS;
+      REPORT_ROWS = res.records || [];
+      if (!facBound) {
+        bindFacilityCascade(
+          document.getElementById("r-plant"),
+          document.getElementById("r-gedung"),
+          document.getElementById("r-line"),
+          document.getElementById("r-lokasi"),
+          MASTERS,
+          "Semua "
+        );
+        facBound = true;
+      }
+      renderReportTable();
+    }
+
+    function resetReportFilter() {
+      document.getElementById("report-filter-form").reset();
+      bindFacilityCascade(
+        document.getElementById("r-plant"),
+        document.getElementById("r-gedung"),
+        document.getElementById("r-line"),
+        document.getElementById("r-lokasi"),
+        MASTERS,
+        "Semua "
+      );
+      loadReport();
+    }
+
+    function exportCsv() {
+      const cols = ["No", "Nama Bahan", "Kode Produk", "Supplier", "Kata Sinyal", "Divisi", "Departemen", "Plant", "Gedung", "Line", "Lokasi", "Pernyataan Bahaya", "Penyimpanan"];
+      const lines = [cols.join(",")];
+      REPORT_ROWS.forEach((r, i) => {
+        const vals = [
+          i + 1, r.nama_bahan, r.kode_produk, r.supplier, r.kata_sinyal,
+          r.nama_divisi, r.nama_departemen, r.nama_plant, r.nama_gedung,
+          r.nama_line, r.nama_lokasi, r.pernyataan_bahaya, r.penyimpanan
+        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        lines.push(vals.join(","));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `sds_report_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
     }
 
     document.getElementById("report-filter-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      loadReport({
-        q: document.getElementById("r-q").value,
-        plant_id: document.getElementById("r-plant").value,
-        gedung_id: document.getElementById("r-gedung").value,
-        lokasi_id: document.getElementById("r-lokasi").value
-      });
-    });
-
-    document.getElementById("r-reset").addEventListener("click", () => {
-      document.getElementById("report-filter-form").reset();
       loadReport();
     });
 
