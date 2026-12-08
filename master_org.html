@@ -47,30 +47,19 @@
     <div class="card">
       <div class="tab-bar">
         <button type="button" class="tab-btn active" data-tab="org" onclick="switchMasterTab('org')">Organisasi (Divisi &amp; Departemen)</button>
-        <button type="button" class="tab-btn" data-tab="fac" onclick="switchMasterTab('fac')">Facility (Plant, Gedung &amp; Lokasi)</button>
+        <button type="button" class="tab-btn" data-tab="fac" onclick="switchMasterTab('fac')">Facility (Plant, Gedung, Line &amp; Lokasi)</button>
       </div>
 
-      <!-- TAB 1: ORGANISASI -->
       <div id="panel-org" class="tab-panel active">
         <h3>Master Divisi</h3>
         <form id="form-add-divisi" class="inline">
-          <input type="text" id="add-div-kode" placeholder="Kode Divisi (mis: DIV-11)" required style="width:160px;" />
-          <input type="text" id="add-div-nama" placeholder="Nama Divisi" required style="width:220px;" />
-          <input type="text" id="add-div-ket" placeholder="Keterangan (opsional)" style="width:240px;" />
+          <input type="text" id="add-div-kode" placeholder="Kode Divisi" required style="width:150px;" />
+          <input type="text" id="add-div-nama" placeholder="Nama Divisi" required style="width:210px;" />
+          <input type="text" id="add-div-ket" placeholder="Keterangan" style="width:230px;" />
           <button type="submit" class="btn btn-green">Tambah Divisi</button>
         </form>
-
         <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Kode Divisi</th>
-              <th>Nama Divisi</th>
-              <th>Keterangan</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+          <thead><tr><th>ID</th><th>Kode Divisi</th><th>Nama Divisi</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody-divisi"></tbody>
         </table>
 
@@ -79,49 +68,27 @@
         <h3>Master Departemen</h3>
         <form id="form-add-departemen" class="inline">
           <select id="add-dep-div" required></select>
-          <input type="text" id="add-dep-kode" placeholder="Kode Dept (mis: DEPT-45)" required style="width:160px;" />
-          <input type="text" id="add-dep-nama" placeholder="Nama Departemen" required style="width:220px;" />
-          <input type="text" id="add-dep-ket" placeholder="Keterangan (opsional)" style="width:220px;" />
+          <input type="text" id="add-dep-kode" placeholder="Kode Dept" required style="width:150px;" />
+          <input type="text" id="add-dep-nama" placeholder="Nama Departemen" required style="width:210px;" />
+          <input type="text" id="add-dep-ket" placeholder="Keterangan" style="width:210px;" />
           <button type="submit" class="btn btn-green">Tambah Departemen</button>
         </form>
-
         <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Divisi</th>
-              <th>Kode Dept</th>
-              <th>Nama Departemen</th>
-              <th>Keterangan</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+          <thead><tr><th>ID</th><th>Divisi</th><th>Kode Dept</th><th>Nama Departemen</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody-departemen"></tbody>
         </table>
       </div>
 
-      <!-- TAB 2: FACILITY -->
       <div id="panel-fac" class="tab-panel">
         <h3>Master Plant</h3>
         <form id="form-add-plant" class="inline">
-          <input type="text" id="add-plt-kode" placeholder="Kode Plant (mis: PLANT-03)" required style="width:160px;" />
-          <input type="text" id="add-plt-nama" placeholder="Nama Plant" required style="width:220px;" />
-          <input type="text" id="add-plt-ket" placeholder="Keterangan (opsional)" style="width:240px;" />
+          <input type="text" id="add-plt-kode" placeholder="Kode Plant" required style="width:150px;" />
+          <input type="text" id="add-plt-nama" placeholder="Nama Plant" required style="width:210px;" />
+          <input type="text" id="add-plt-ket" placeholder="Keterangan" style="width:230px;" />
           <button type="submit" class="btn btn-green">Tambah Plant</button>
         </form>
-
         <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Kode Plant</th>
-              <th>Nama Plant</th>
-              <th>Keterangan</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+          <thead><tr><th>ID</th><th>Kode Plant</th><th>Nama Plant</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody-plant"></tbody>
         </table>
 
@@ -130,50 +97,43 @@
         <h3>Master Gedung</h3>
         <form id="form-add-gedung" class="inline">
           <select id="add-gdg-plt" required></select>
-          <input type="text" id="add-gdg-kode" placeholder="Kode Gedung (mis: GDG-03-A)" required style="width:170px;" />
-          <input type="text" id="add-gdg-nama" placeholder="Nama Gedung" required style="width:220px;" />
-          <input type="text" id="add-gdg-ket" placeholder="Keterangan (opsional)" style="width:220px;" />
+          <input type="text" id="add-gdg-kode" placeholder="Kode Gedung" required style="width:160px;" />
+          <input type="text" id="add-gdg-nama" placeholder="Nama Gedung" required style="width:210px;" />
+          <input type="text" id="add-gdg-ket" placeholder="Keterangan" style="width:210px;" />
           <button type="submit" class="btn btn-green">Tambah Gedung</button>
         </form>
-
         <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Plant</th>
-              <th>Kode Gedung</th>
-              <th>Nama Gedung</th>
-              <th>Keterangan</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+          <thead><tr><th>ID</th><th>Plant</th><th>Kode Gedung</th><th>Nama Gedung</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody-gedung"></tbody>
+        </table>
+
+        <hr style="border:0; border-top:1px solid #bae6fd; margin:22px 0;" />
+
+        <h3>Master Line</h3>
+        <form id="form-add-line" class="inline">
+          <select id="add-ln-gdg" required></select>
+          <input type="text" id="add-ln-kode" placeholder="Kode Line" required style="width:150px;" />
+          <input type="text" id="add-ln-nama" placeholder="Nama Line" required style="width:210px;" />
+          <input type="text" id="add-ln-ket" placeholder="Keterangan" style="width:210px;" />
+          <button type="submit" class="btn btn-green">Tambah Line</button>
+        </form>
+        <table>
+          <thead><tr><th>ID</th><th>Plant &rarr; Gedung</th><th>Kode Line</th><th>Nama Line</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody-line"></tbody>
         </table>
 
         <hr style="border:0; border-top:1px solid #bae6fd; margin:22px 0;" />
 
         <h3>Master Lokasi</h3>
         <form id="form-add-lokasi" class="inline">
-          <select id="add-loc-gdg" required></select>
-          <input type="text" id="add-loc-kode" placeholder="Kode Lokasi (mis: LOC-15)" required style="width:160px;" />
-          <input type="text" id="add-loc-nama" placeholder="Nama Lokasi" required style="width:220px;" />
-          <input type="text" id="add-loc-ket" placeholder="Keterangan (opsional)" style="width:220px;" />
+          <select id="add-loc-ln" required></select>
+          <input type="text" id="add-loc-kode" placeholder="Kode Lokasi" required style="width:150px;" />
+          <input type="text" id="add-loc-nama" placeholder="Nama Lokasi" required style="width:210px;" />
+          <input type="text" id="add-loc-ket" placeholder="Keterangan" style="width:210px;" />
           <button type="submit" class="btn btn-green">Tambah Lokasi</button>
         </form>
-
         <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Plant &rarr; Gedung</th>
-              <th>Kode Lokasi</th>
-              <th>Nama Lokasi</th>
-              <th>Keterangan</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+          <thead><tr><th>ID</th><th>Plant &rarr; Gedung &rarr; Line</th><th>Kode Lokasi</th><th>Nama Lokasi</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody-lokasi"></tbody>
         </table>
       </div>
@@ -189,7 +149,7 @@
     }
     document.getElementById("topbar-mount").innerHTML = renderTopbar("master_org");
 
-    let M = { divisi: [], departemen: [], plant: [], gedung: [], lokasi: [] };
+    let M = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
 
     function showFlash(msg) {
       const box = document.getElementById("flash-box");
@@ -207,25 +167,30 @@
     }
 
     function renderAllTables() {
-      const divMap = Object.fromEntries(M.divisi.map((d) => [String(d.id), d.nama_divisi]));
-      const pltMap = Object.fromEntries(M.plant.map((p) => [String(p.id), p.nama_plant]));
-      const gdgMap = Object.fromEntries(M.gedung.map((g) => [String(g.id), g]));
+      const pltMap = Object.fromEntries((M.plant || []).map((p) => [String(p.id), p.nama_plant]));
+      const gdgMap = Object.fromEntries((M.gedung || []).map((g) => [String(g.id), g]));
+      const lnMap = Object.fromEntries((M.line || []).map((ln) => [String(ln.id), ln]));
 
-      // Dropdowns tambah data
       document.getElementById("add-dep-div").innerHTML =
         `<option value="">-- Pilih Divisi --</option>` +
-        M.divisi.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
+        (M.divisi || []).map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
 
       document.getElementById("add-gdg-plt").innerHTML =
         `<option value="">-- Pilih Plant --</option>` +
-        M.plant.map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
+        (M.plant || []).map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
 
-      document.getElementById("add-loc-gdg").innerHTML =
+      document.getElementById("add-ln-gdg").innerHTML =
         `<option value="">-- Pilih Gedung --</option>` +
-        M.gedung.map((g) => `<option value="${g.id}">${escapeHtml(pltMap[String(g.plant_id)] || "-")} - ${escapeHtml(g.nama_gedung)}</option>`).join("");
+        (M.gedung || []).map((g) => `<option value="${g.id}">${escapeHtml(pltMap[String(g.plant_id)] || "-")} - ${escapeHtml(g.nama_gedung)}</option>`).join("");
 
-      // 1. Tabel Divisi
-      document.getElementById("tbody-divisi").innerHTML = M.divisi.map((d) => `
+      document.getElementById("add-loc-ln").innerHTML =
+        `<option value="">-- Pilih Line --</option>` +
+        (M.line || []).map((ln) => {
+          const gdg = gdgMap[String(ln.gedung_id)] || {};
+          return `<option value="${ln.id}">${escapeHtml(pltMap[String(gdg.plant_id)] || "-")} &rarr; ${escapeHtml(gdg.nama_gedung || "-")} &rarr; ${escapeHtml(ln.nama_line)}</option>`;
+        }).join("");
+
+      document.getElementById("tbody-divisi").innerHTML = (M.divisi || []).map((d) => `
         <tr>
           <td>${d.id}</td>
           <td><input type="text" id="div-kode-${d.id}" value="${escapeHtml(d.kode_divisi)}" style="width:130px;" /></td>
@@ -239,13 +204,12 @@
           </td>
         </tr>`).join("") || `<tr><td colspan="6">Belum ada data divisi.</td></tr>`;
 
-      // 2. Tabel Departemen
-      document.getElementById("tbody-departemen").innerHTML = M.departemen.map((dep) => `
+      document.getElementById("tbody-departemen").innerHTML = (M.departemen || []).map((dep) => `
         <tr>
           <td>${dep.id}</td>
           <td>
             <select id="dep-div-${dep.id}">
-              ${M.divisi.map((d) => `<option value="${d.id}" ${String(d.id) === String(dep.divisi_id) ? "selected" : ""}>${escapeHtml(d.nama_divisi)}</option>`).join("")}
+              ${(M.divisi || []).map((d) => `<option value="${d.id}" ${String(d.id) === String(dep.divisi_id) ? "selected" : ""}>${escapeHtml(d.nama_divisi)}</option>`).join("")}
             </select>
           </td>
           <td><input type="text" id="dep-kode-${dep.id}" value="${escapeHtml(dep.kode_departemen)}" style="width:130px;" /></td>
@@ -259,8 +223,7 @@
           </td>
         </tr>`).join("") || `<tr><td colspan="7">Belum ada data departemen.</td></tr>`;
 
-      // 3. Tabel Plant
-      document.getElementById("tbody-plant").innerHTML = M.plant.map((p) => `
+      document.getElementById("tbody-plant").innerHTML = (M.plant || []).map((p) => `
         <tr>
           <td>${p.id}</td>
           <td><input type="text" id="plt-kode-${p.id}" value="${escapeHtml(p.kode_plant)}" style="width:130px;" /></td>
@@ -274,13 +237,12 @@
           </td>
         </tr>`).join("") || `<tr><td colspan="6">Belum ada data plant.</td></tr>`;
 
-      // 4. Tabel Gedung
-      document.getElementById("tbody-gedung").innerHTML = M.gedung.map((g) => `
+      document.getElementById("tbody-gedung").innerHTML = (M.gedung || []).map((g) => `
         <tr>
           <td>${g.id}</td>
           <td>
             <select id="gdg-plt-${g.id}">
-              ${M.plant.map((p) => `<option value="${p.id}" ${String(p.id) === String(g.plant_id) ? "selected" : ""}>${escapeHtml(p.nama_plant)}</option>`).join("")}
+              ${(M.plant || []).map((p) => `<option value="${p.id}" ${String(p.id) === String(g.plant_id) ? "selected" : ""}>${escapeHtml(p.nama_plant)}</option>`).join("")}
             </select>
           </td>
           <td><input type="text" id="gdg-kode-${g.id}" value="${escapeHtml(g.kode_gedung)}" style="width:130px;" /></td>
@@ -294,13 +256,34 @@
           </td>
         </tr>`).join("") || `<tr><td colspan="7">Belum ada data gedung.</td></tr>`;
 
-      // 5. Tabel Lokasi
-      document.getElementById("tbody-lokasi").innerHTML = M.lokasi.map((l) => `
+      document.getElementById("tbody-line").innerHTML = (M.line || []).map((ln) => `
+        <tr>
+          <td>${ln.id}</td>
+          <td>
+            <select id="ln-gdg-${ln.id}">
+              ${(M.gedung || []).map((g) => `<option value="${g.id}" ${String(g.id) === String(ln.gedung_id) ? "selected" : ""}>${escapeHtml(pltMap[String(g.plant_id)] || "-")} &rarr; ${escapeHtml(g.nama_gedung)}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="text" id="ln-kode-${ln.id}" value="${escapeHtml(ln.kode_line)}" style="width:130px;" /></td>
+          <td><input type="text" id="ln-nama-${ln.id}" value="${escapeHtml(ln.nama_line)}" style="width:170px;" /></td>
+          <td><input type="text" id="ln-ket-${ln.id}" value="${escapeHtml(ln.keterangan || "")}" style="width:170px;" /></td>
+          <td>${isTrue(ln.is_active) ? `<span class="badge-on">Aktif</span>` : `<span class="badge-off">Nonaktif</span>`}</td>
+          <td class="inline">
+            <button type="button" class="btn" onclick="updateLine(${ln.id})">Update</button>
+            <button type="button" class="btn btn-amber" onclick="postMaster({ sub_action: 'toggle_line', line_id: ${ln.id} })">Toggle</button>
+            <button type="button" class="btn btn-red" onclick="delMaster('Hapus line ini?', { sub_action: 'delete_line', line_id: ${ln.id} })">Hapus</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="7">Belum ada data line.</td></tr>`;
+
+      document.getElementById("tbody-lokasi").innerHTML = (M.lokasi || []).map((l) => `
         <tr>
           <td>${l.id}</td>
           <td>
-            <select id="loc-gdg-${l.id}">
-              ${M.gedung.map((g) => `<option value="${g.id}" ${String(g.id) === String(l.gedung_id) ? "selected" : ""}>${escapeHtml(pltMap[String(g.plant_id)] || "-")} &rarr; ${escapeHtml(g.nama_gedung)}</option>`).join("")}
+            <select id="loc-ln-${l.id}">
+              ${(M.line || []).map((ln) => {
+                const gdg = gdgMap[String(ln.gedung_id)] || {};
+                return `<option value="${ln.id}" ${String(ln.id) === String(l.line_id) ? "selected" : ""}>${escapeHtml(pltMap[String(gdg.plant_id)] || "-")} &rarr; ${escapeHtml(gdg.nama_gedung || "-")} &rarr; ${escapeHtml(ln.nama_line)}</option>`;
+              }).join("")}
             </select>
           </td>
           <td><input type="text" id="loc-kode-${l.id}" value="${escapeHtml(l.kode_lokasi)}" style="width:130px;" /></td>
@@ -340,113 +323,52 @@
     }
 
     function updateDivisi(id) {
-      postMaster({
-        sub_action: "update_divisi",
-        divisi_id: id,
-        kode_divisi: document.getElementById("div-kode-" + id).value,
-        nama_divisi: document.getElementById("div-nama-" + id).value,
-        keterangan: document.getElementById("div-ket-" + id).value
-      });
+      postMaster({ sub_action: "update_divisi", divisi_id: id, kode_divisi: document.getElementById("div-kode-" + id).value, nama_divisi: document.getElementById("div-nama-" + id).value, keterangan: document.getElementById("div-ket-" + id).value });
     }
-
     function updateDepartemen(id) {
-      postMaster({
-        sub_action: "update_departemen",
-        departemen_id: id,
-        divisi_id: document.getElementById("dep-div-" + id).value,
-        kode_departemen: document.getElementById("dep-kode-" + id).value,
-        nama_departemen: document.getElementById("dep-nama-" + id).value,
-        keterangan: document.getElementById("dep-ket-" + id).value
-      });
+      postMaster({ sub_action: "update_departemen", departemen_id: id, divisi_id: document.getElementById("dep-div-" + id).value, kode_departemen: document.getElementById("dep-kode-" + id).value, nama_departemen: document.getElementById("dep-nama-" + id).value, keterangan: document.getElementById("dep-ket-" + id).value });
     }
-
     function updatePlant(id) {
-      postMaster({
-        sub_action: "update_plant",
-        plant_id: id,
-        kode_plant: document.getElementById("plt-kode-" + id).value,
-        nama_plant: document.getElementById("plt-nama-" + id).value,
-        keterangan: document.getElementById("plt-ket-" + id).value
-      });
+      postMaster({ sub_action: "update_plant", plant_id: id, kode_plant: document.getElementById("plt-kode-" + id).value, nama_plant: document.getElementById("plt-nama-" + id).value, keterangan: document.getElementById("plt-ket-" + id).value });
     }
-
     function updateGedung(id) {
-      postMaster({
-        sub_action: "update_gedung",
-        gedung_id: id,
-        plant_id: document.getElementById("gdg-plt-" + id).value,
-        kode_gedung: document.getElementById("gdg-kode-" + id).value,
-        nama_gedung: document.getElementById("gdg-nama-" + id).value,
-        keterangan: document.getElementById("gdg-ket-" + id).value
-      });
+      postMaster({ sub_action: "update_gedung", gedung_id: id, plant_id: document.getElementById("gdg-plt-" + id).value, kode_gedung: document.getElementById("gdg-kode-" + id).value, nama_gedung: document.getElementById("gdg-nama-" + id).value, keterangan: document.getElementById("gdg-ket-" + id).value });
     }
-
+    function updateLine(id) {
+      postMaster({ sub_action: "update_line", line_id: id, gedung_id: document.getElementById("ln-gdg-" + id).value, kode_line: document.getElementById("ln-kode-" + id).value, nama_line: document.getElementById("ln-nama-" + id).value, keterangan: document.getElementById("ln-ket-" + id).value });
+    }
     function updateLokasi(id) {
-      postMaster({
-        sub_action: "update_lokasi",
-        lokasi_id: id,
-        gedung_id: document.getElementById("loc-gdg-" + id).value,
-        kode_lokasi: document.getElementById("loc-kode-" + id).value,
-        nama_lokasi: document.getElementById("loc-nama-" + id).value,
-        keterangan: document.getElementById("loc-ket-" + id).value
-      });
+      postMaster({ sub_action: "update_lokasi", lokasi_id: id, line_id: document.getElementById("loc-ln-" + id).value, kode_lokasi: document.getElementById("loc-kode-" + id).value, nama_lokasi: document.getElementById("loc-nama-" + id).value, keterangan: document.getElementById("loc-ket-" + id).value });
     }
 
     document.getElementById("form-add-divisi").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await postMaster({
-        sub_action: "add_divisi",
-        kode_divisi: document.getElementById("add-div-kode").value,
-        nama_divisi: document.getElementById("add-div-nama").value,
-        keterangan: document.getElementById("add-div-ket").value
-      });
+      await postMaster({ sub_action: "add_divisi", kode_divisi: document.getElementById("add-div-kode").value, nama_divisi: document.getElementById("add-div-nama").value, keterangan: document.getElementById("add-div-ket").value });
       e.target.reset();
     });
-
     document.getElementById("form-add-departemen").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await postMaster({
-        sub_action: "add_departemen",
-        divisi_id: document.getElementById("add-dep-div").value,
-        kode_departemen: document.getElementById("add-dep-kode").value,
-        nama_departemen: document.getElementById("add-dep-nama").value,
-        keterangan: document.getElementById("add-dep-ket").value
-      });
+      await postMaster({ sub_action: "add_departemen", divisi_id: document.getElementById("add-dep-div").value, kode_departemen: document.getElementById("add-dep-kode").value, nama_departemen: document.getElementById("add-dep-nama").value, keterangan: document.getElementById("add-dep-ket").value });
       e.target.reset();
     });
-
     document.getElementById("form-add-plant").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await postMaster({
-        sub_action: "add_plant",
-        kode_plant: document.getElementById("add-plt-kode").value,
-        nama_plant: document.getElementById("add-plt-nama").value,
-        keterangan: document.getElementById("add-plt-ket").value
-      });
+      await postMaster({ sub_action: "add_plant", kode_plant: document.getElementById("add-plt-kode").value, nama_plant: document.getElementById("add-plt-nama").value, keterangan: document.getElementById("add-plt-ket").value });
       e.target.reset();
     });
-
     document.getElementById("form-add-gedung").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await postMaster({
-        sub_action: "add_gedung",
-        plant_id: document.getElementById("add-gdg-plt").value,
-        kode_gedung: document.getElementById("add-gdg-kode").value,
-        nama_gedung: document.getElementById("add-gdg-nama").value,
-        keterangan: document.getElementById("add-gdg-ket").value
-      });
+      await postMaster({ sub_action: "add_gedung", plant_id: document.getElementById("add-gdg-plt").value, kode_gedung: document.getElementById("add-gdg-kode").value, nama_gedung: document.getElementById("add-gdg-nama").value, keterangan: document.getElementById("add-gdg-ket").value });
       e.target.reset();
     });
-
+    document.getElementById("form-add-line").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await postMaster({ sub_action: "add_line", gedung_id: document.getElementById("add-ln-gdg").value, kode_line: document.getElementById("add-ln-kode").value, nama_line: document.getElementById("add-ln-nama").value, keterangan: document.getElementById("add-ln-ket").value });
+      e.target.reset();
+    });
     document.getElementById("form-add-lokasi").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await postMaster({
-        sub_action: "add_lokasi",
-        gedung_id: document.getElementById("add-loc-gdg").value,
-        kode_lokasi: document.getElementById("add-loc-kode").value,
-        nama_lokasi: document.getElementById("add-loc-nama").value,
-        keterangan: document.getElementById("add-loc-ket").value
-      });
+      await postMaster({ sub_action: "add_lokasi", line_id: document.getElementById("add-loc-ln").value, kode_lokasi: document.getElementById("add-loc-kode").value, nama_lokasi: document.getElementById("add-loc-nama").value, keterangan: document.getElementById("add-loc-ket").value });
       e.target.reset();
     });
 
