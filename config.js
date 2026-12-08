@@ -1,5 +1,5 @@
 const APP_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbxE7sFwsBmHJgatm6j-7CFqQY5wFeFPxOPIy_AxuYQfSVdLzAcdFLKGQ_bCdGXVQI5i/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbwuOoUUYhP7P__5L79cpC96Whso8pNZHznWliYjOCvtTrV9cAWmhMDtxSZjQ7W_FWZq/exec",
   LOGO_URL: "./adf.JPG"
 };
 
