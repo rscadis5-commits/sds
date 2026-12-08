@@ -332,75 +332,141 @@
       if (!firstSheetName) return [];
       const ws = wb.Sheets[firstSheetName];
 
-      const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-      if (!grid || !grid.length) return [];
+      const rawGrid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      if (!rawGrid || !rawGrid.length) return [];
 
-      const labelAliases = {
-        nama_bahan: ["nama bahan", "nama produk", "nama chemical", "product name", "material name", "substance", "nama sds", "eva", "loctite"],
-        kode_produk: ["kode produk", "kode bahan", "product code", "item code", "part no", "part number", "kode"],
-        supplier: ["supplier", "pemasok", "vendor", "manufacturer", "produsen", "pabrikan"],
-        tgl_dibuat: ["tgl dibuat", "tanggal dibuat", "tgl terbit", "tanggal terbit", "revision date", "date", "tanggal"],
-        kata_sinyal: ["kata sinyal", "signal word", "signal"],
-        pernyataan_bahaya: ["pernyataan bahaya", "hazard statement", "hazard", "bahaya"],
-        skor_kesehatan: ["kesehatan", "health", "skor kesehatan"],
-        skor_kebakaran: ["kebakaran", "flammability", "fire", "skor kebakaran"],
-        skor_reaktivitas: ["reaktivitas", "reactivity", "skor reaktivitas"],
-        penanganan: ["penanganan", "handling", "pencegahan"],
-        penyimpanan: ["penyimpanan", "storage"],
-        apd_napas: ["pernapasan", "napas", "respiratory", "apd napas", "apd pernapasan"],
-        apd_tangan: ["tangan", "gloves", "hand", "sarung tangan", "apd tangan"],
-        apd_mata: ["mata", "eye", "goggles", "kacamata", "apd mata"],
-        apd_kulit: ["kulit", "skin", "body", "apd kulit"],
-        transport_imdg: ["transport", "imdg", "transportasi", "un number"]
-      };
+      // Gunakan blok utama kolom kiri (0..10) agar tidak terduplikasi dengan salinan kolom kanan pada Form/ESH-13/01
+      const colLimit = 11;
+      const grid = rawGrid.map((row) =>
+        Array.from({ length: colLimit }, (_, idx) => String((row && row[idx]) ?? "").trim())
+      );
 
-      function matchField(cellText) {
-        const clean = String(cellText || "").toLowerCase().replace(/[^a-z0-9\s]+/g, " ").trim();
-        if (!clean) return "";
-        for (const [field, aliases] of Object.entries(labelAliases)) {
-          if (aliases.some((a) => clean === a || clean.includes(a))) {
-            return field;
-          }
-        }
-        return "";
+      const stopLabels = [
+        "s e k s i", "seksi", "nama bahan kimia", "nama bahan",
+        "kode produk bahan kimia", "kode produk", "no. ext. keadaan darurat",
+        "no. ext. informasi", "kode bahaya", "pabrik pembuat/supplier",
+        "pabrik pembuat", "supplier", "kata sinyal", "pernyataan bahaya",
+        "kesehatan", "kebakaran", "reaktivitas", "penanganan",
+        "penyimpanan", "ketidaksesuaian", "perlindungan pernapasan",
+        "perlindungan tangan", "perlindungan mata", "perlindungan kulit",
+        "klasifikasi bahaya", "kontaminasi", "perlakuan kondisi spesifik"
+      ];
+
+      function isStopCell(txt) {
+        const t = String(txt || "").toLowerCase().replace(/:+$/, "").trim();
+        if (!t) return false;
+        return stopLabels.some((s) => t === s || t.startsWith(s + " ") || t.startsWith(s + ":"));
       }
 
-      const extracted = {};
+      function extractAfterColon(labelPrefixes, maxRowsSpan = 3, stopOnEmptyRow = true) {
+        for (let r = 0; r < grid.length; r++) {
+          for (let c = 0; c < colLimit; c++) {
+            const cell = grid[r][c];
+            const low = cell.toLowerCase().replace(/:+$/, "").trim();
+            if (!low) continue;
 
+            if (labelPrefixes.some((p) => low === p || low.startsWith(p + " ") || low.startsWith(p + ":"))) {
+              const vals = [];
+              if (cell.includes(":")) {
+                const after = cell.split(":").slice(1).join(":").trim();
+                if (after && after !== "-") vals.push(after);
+              }
+
+              let colonCol = -1;
+              for (let nc = c + 1; nc < colLimit; nc++) {
+                const v = grid[r][nc];
+                if (!v) continue;
+                if (v === ":") {
+                  colonCol = nc;
+                  continue;
+                }
+                const cleanedV = v.startsWith(":") ? ((colonCol = nc), v.slice(1).trim()) : v;
+                if (cleanedV && cleanedV !== "-") vals.push(cleanedV);
+              }
+
+              for (let nr = r + 1; nr < Math.min(grid.length, r + 1 + maxRowsSpan); nr++) {
+                const rowNonEmpty = grid[nr].filter(Boolean);
+                if (!rowNonEmpty.length) {
+                  if (stopOnEmptyRow && vals.length) break;
+                  continue;
+                }
+                if (rowNonEmpty.some((x) => isStopCell(x))) break;
+                const c0Low = grid[nr][0].toLowerCase();
+                if (c0Low.startsWith("emergency phone") || c0Low.startsWith("pabrik ")) break;
+
+                const startNc = Math.max(1, colonCol !== -1 ? colonCol : c + 1);
+                const rowPieces = [];
+                for (let nc = startNc; nc < colLimit; nc++) {
+                  const v = grid[nr][nc];
+                  if (!v || v === ":") continue;
+                  const cleanedV = v.startsWith(":") ? v.slice(1).trim() : v;
+                  if (cleanedV && cleanedV !== "-") rowPieces.push(cleanedV);
+                }
+                if (rowPieces.length) {
+                  vals.push(rowPieces.join(" "));
+                } else if (stopOnEmptyRow && vals.length) {
+                  break;
+                }
+              }
+
+              if (vals.length) return vals.join(" ").trim();
+            }
+          }
+        }
+        return "-";
+      }
+
+      let skorKesehatan = "-";
+      let skorKebakaran = "-";
+      let skorReaktivitas = "-";
       for (let r = 0; r < grid.length; r++) {
-        const row = grid[r] || [];
-        for (let c = 0; c < row.length; c++) {
-          const cellVal = String(row[c] ?? "").trim();
-          if (!cellVal) continue;
-
-          const matchedField = matchField(cellVal);
-          if (matchedField && !extracted[matchedField]) {
-            let foundVal = "";
-            for (let nc = c + 1; nc < Math.min(row.length, c + 4); nc++) {
-              const cand = String(row[nc] ?? "").trim();
-              if (cand && !matchField(cand)) {
-                foundVal = cand;
-                break;
-              }
-            }
-            if (!foundVal && r + 1 < grid.length) {
-              const below = String((grid[r + 1] || [])[c] ?? "").trim();
-              if (below && !matchField(below)) {
-                foundVal = below;
-              }
-            }
-            if (foundVal) {
-              extracted[matchedField] = foundVal;
-            }
-          }
+        const rowLow = grid[r].map((x) => x.toLowerCase());
+        const idxH = rowLow.indexOf("kesehatan");
+        const idxF = rowLow.indexOf("kebakaran");
+        const idxR = rowLow.indexOf("reaktivitas");
+        if (idxH !== -1 && idxF !== -1 && idxR !== -1 && r + 1 < grid.length) {
+          skorKesehatan = grid[r + 1][idxH] || "-";
+          skorKebakaran = grid[r + 1][idxF] || "-";
+          skorReaktivitas = grid[r + 1][idxR] || "-";
+          break;
         }
       }
 
-      if (!extracted.nama_bahan) {
-        extracted.nama_bahan = file.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
+      let transportImdg = "N/A";
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < colLimit; c++) {
+          if (grid[r][c].toLowerCase().includes("imdg") && r + 1 < grid.length) {
+            const cand = grid[r + 1][c];
+            if (cand && cand !== "-") {
+              transportImdg = cand;
+              break;
+            }
+          }
+        }
+        if (transportImdg !== "N/A") break;
       }
 
-      return [extracted];
+      const fallbackName = file.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
+      const namaBahan = extractAfterColon(["nama bahan kimia", "nama bahan"], 2, true);
+
+      return [{
+        nama_bahan: namaBahan !== "-" ? namaBahan : fallbackName,
+        kode_produk: extractAfterColon(["kode produk bahan kimia", "kode produk"], 1, true),
+        supplier: extractAfterColon(["pabrik pembuat/supplier", "pabrik pembuat", "supplier"], 3, true),
+        tgl_dibuat: extractAfterColon(["tanggal dibuat", "tgl dibuat"], 1, true),
+        kata_sinyal: extractAfterColon(["kata sinyal"], 1, true),
+        pernyataan_bahaya: extractAfterColon(["pernyataan bahaya"], 5, true),
+        skor_kesehatan: skorKesehatan,
+        skor_kebakaran: skorKebakaran,
+        skor_reaktivitas: skorReaktivitas,
+        penanganan: extractAfterColon(["penanganan"], 3, true),
+        penyimpanan: extractAfterColon(["penyimpanan"], 3, true),
+        apd_napas: extractAfterColon(["perlindungan pernapasan"], 2, true),
+        apd_tangan: extractAfterColon(["perlindungan tangan"], 2, true),
+        apd_mata: extractAfterColon(["perlindungan mata"], 2, true),
+        apd_kulit: extractAfterColon(["perlindungan kulit"], 2, true),
+        transport_imdg: transportImdg
+      }];
     }
 
     document.getElementById("form-upload-pdf").addEventListener("submit", async (e) => {
