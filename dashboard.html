@@ -217,7 +217,6 @@
   <main class="container">
     <div id="flash-box" class="flash" style="display:none;"></div>
 
-    <!-- FILTER DASHBOARD -->
     <div class="card no-print">
       <div class="inline" style="justify-content:space-between; margin-bottom:8px;">
         <h3 style="margin:0;">Dashboard Monitoring SDS (Master Item &amp; Request Data)</h3>
@@ -251,7 +250,6 @@
       </form>
     </div>
 
-    <!-- KPI CARDS -->
     <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-title">Total Master Item SDS</div>
@@ -280,7 +278,6 @@
       </div>
     </section>
 
-    <!-- DISTRIBUSI KATA SINYAL & AREA -->
     <section class="split-grid">
       <div class="card" style="margin-bottom:0;">
         <h3 style="margin-top:0;">Distribusi Kata Sinyal</h3>
@@ -292,7 +289,6 @@
       </div>
     </section>
 
-    <!-- TABEL RINCIAN ITEM & REQUEST -->
     <div class="card">
       <div class="inline" style="justify-content:space-between;">
         <h3 style="margin:0;">Daftar Item &amp; Aktivitas Request Terbaru (<span id="dash-table-count">0</span>)</h3>
@@ -327,6 +323,29 @@
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
     let REQUESTS = [];
+
+    function getActiveUser() {
+      return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
+    }
+
+    function isAdminRole() {
+      const u = getActiveUser();
+      return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+    }
+
+    function filterRequestsByUserScope(requests = []) {
+      const u = getActiveUser();
+      if (!u || isAdminRole()) return requests || [];
+      const uDiv = String(u.divisi_id || "").trim();
+      const uDept = String(u.departemen_id || "").trim();
+      return (requests || []).filter((rq) => {
+        const rDiv = String(rq.divisi_id || "").trim();
+        const rDept = String(rq.departemen_id || "").trim();
+        if (uDiv && rDiv !== uDiv) return false;
+        if (uDept && rDept !== uDept) return false;
+        return true;
+      });
+    }
 
     function showFlash(msg) {
       const box = document.getElementById("flash-box");
@@ -367,6 +386,7 @@
     }
 
     function buildCombinedItemAndRequestRows(records = [], requests = [], sourceMode = "combined") {
+      const scopedReqs = filterRequestsByUserScope(requests);
       const recMap = new Map((records || []).map((r) => [String(r.id), r]));
       const rows = [];
 
@@ -401,7 +421,7 @@
       }
 
       if (sourceMode === "requests" || sourceMode === "combined") {
-        (requests || []).forEach((rq) => {
+        scopedReqs.forEach((rq) => {
           const items = Array.isArray(rq.req_items) && rq.req_items.length ? rq.req_items : [null];
           items.forEach((it) => {
             const masterRec = it && it.record_id ? recMap.get(String(it.record_id)) : null;
@@ -628,7 +648,7 @@
       }
       MASTERS = res.masters || MASTERS;
       RECORDS = res.records || [];
-      REQUESTS = res.sds_requests || [];
+      REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupDashboardCascades(MASTERS);
         cascadesInitialized = true;
