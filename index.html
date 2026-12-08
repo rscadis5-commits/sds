@@ -171,9 +171,27 @@
     let RECORDS = [];
     let REQUESTS = [];
 
+    function getActiveUser() {
+      return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
+    }
+
     function isAdminRole() {
-      const u = (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
+      const u = getActiveUser();
       return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+    }
+
+    function filterRequestsByUserScope(requests = []) {
+      const u = getActiveUser();
+      if (!u || isAdminRole()) return requests || [];
+      const uDiv = String(u.divisi_id || "").trim();
+      const uDept = String(u.departemen_id || "").trim();
+      return (requests || []).filter((rq) => {
+        const rDiv = String(rq.divisi_id || "").trim();
+        const rDept = String(rq.departemen_id || "").trim();
+        if (uDiv && rDiv !== uDiv) return false;
+        if (uDept && rDept !== uDept) return false;
+        return true;
+      });
     }
 
     function showFlash(msg) {
@@ -251,14 +269,16 @@
 
     function renderRequests() {
       const canDelete = isAdminRole();
+      const visibleRequests = filterRequestsByUserScope(REQUESTS);
       const wrap = document.getElementById("requests-wrap");
-      if (!REQUESTS.length) {
-        wrap.innerHTML = `<p class="muted">Belum ada Request SDS.</p>`;
+      if (!visibleRequests.length) {
+        wrap.innerHTML = `<p class="muted">Belum ada Request SDS untuk divisi/departemen Anda.</p>`;
         return;
       }
 
-      wrap.innerHTML = REQUESTS.map((rq) => {
+      wrap.innerHTML = visibleRequests.map((rq) => {
         const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
+        const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
         const itemsHtml = (rq.req_items || []).map((it) => `
           <div class="qr-card">
             <img src="${qrImageUrl(it.qr_payload)}" alt="QR Item ${escapeHtml(it.item_qr_token)}" />
@@ -279,7 +299,7 @@
             <div class="inline" style="justify-content:space-between;">
               <div>
                 <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
-                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Area: ${escapeHtml(facText)}</span><br/>
+                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
                 <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
               </div>
               <div class="inline no-print">
@@ -324,7 +344,7 @@
       }
       MASTERS = res.masters || MASTERS;
       RECORDS = res.records || [];
-      REQUESTS = res.sds_requests || [];
+      REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupAllCascades(MASTERS);
         cascadesInitialized = true;
