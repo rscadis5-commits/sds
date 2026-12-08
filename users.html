@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen User - SDS Management</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .menu-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0369a1; font-weight: 700; font-size: 16px; }
+    .menu-logo { height: 34px; width: auto; max-width: 96px; object-fit: contain; background: #ffffff; border: 1px solid #bae6fd; border-radius: 5px; padding: 2px; }
+    .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+    .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #0369a1; }
+    .btn-green { background: #16a34a; }
+    .btn-green:hover { background: #15803d; }
+    .btn-gray { background: #7dd3fc; color: #0c4a6e; }
+    .btn-gray:hover { background: #38bdf8; color: #ffffff; }
+    .muted { color: #0284c7; font-size: 12px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, input[type="text"], input[type="password"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 8px; font-size: 12px; color: #0c4a6e; background: #f8fcff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
+    th { background: #e0f2fe; color: #0369a1; }
+    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container">
+    <div id="flash-box" class="flash" style="display:none;"></div>
+
+    <div class="card" id="create-user-card" style="display:none;">
+      <h3>Tambah User Baru</h3>
+      <form id="create-user-form" class="inline">
+        <input type="text" id="new-nik" required placeholder="NIK" style="width:110px;" />
+        <input type="text" id="new-name" required placeholder="Nama Lengkap" style="width:170px;" />
+        <select id="new-role">
+          <option value="user">user</option>
+          <option value="admin">admin</option>
+        </select>
+
+        <select id="usr-divisi"></select>
+        <select id="usr-departemen"></select>
+        <select id="usr-plant"></select>
+        <select id="usr-gedung"></select>
+        <select id="usr-lokasi"></select>
+
+        <input type="password" id="new-password" required placeholder="Password (min 4)" style="width:140px;" />
+        <button type="submit" class="btn btn-green">Simpan User</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Daftar User</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>NIK</th>
+            <th>Nama</th>
+            <th>Role</th>
+            <th>Divisi / Departemen</th>
+            <th>Plant / Gedung / Lokasi</th>
+            <th>Update &amp; Reset Password</th>
+            <th>Hapus</th>
+          </tr>
+        </thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script>
+    const curUser = requireAuthOrRedirect();
+    if (curUser && curUser.role !== "admin" && String(curUser.nik) !== "123456") {
+      alert("Akses ditolak. Menu ini khusus untuk Admin atau NIK 123456.");
+      window.location.href = "./index.html";
+    }
+    document.getElementById("topbar-mount").innerHTML = renderTopbar("users");
+
+    if (curUser && curUser.role === "admin") {
+      document.getElementById("create-user-card").style.display = "block";
+    }
+
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], lokasi: [] };
+
+    function showFlash(msg) {
+      const box = document.getElementById("flash-box");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+
+    function initCreateCascade() {
+      const dEl = document.getElementById("usr-divisi");
+      const depEl = document.getElementById("usr-departemen");
+      const pEl = document.getElementById("usr-plant");
+      const gEl = document.getElementById("usr-gedung");
+      const lEl = document.getElementById("usr-lokasi");
+
+      const activeDivs = MASTERS.divisi.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
+      const activeDeps = MASTERS.departemen.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
+      const activePlts = MASTERS.plant.filter((p) => p.is_active === true || String(p.is_active).toLowerCase() === "true");
+      const activeGdgs = MASTERS.gedung.filter((g) => g.is_active === true || String(g.is_active).toLowerCase() === "true");
+      const activeLocs = MASTERS.lokasi.filter((l) => l.is_active === true || String(l.is_active).toLowerCase() === "true");
+
+      dEl.innerHTML = `<option value="">-- Divisi --</option>` + activeDivs.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
+      pEl.innerHTML = `<option value="">-- Plant --</option>` + activePlts.map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
+
+      const allDeps = activeDeps.map((x) => ({ id: x.id, label: x.nama_departemen, parent_id: x.divisi_id }));
+      const allGdgs = activeGdgs.map((x) => ({ id: x.id, label: x.nama_gedung, parent_id: x.plant_id }));
+      const allLocs = activeLocs.map((x) => ({ id: x.id, label: x.nama_lokasi, parent_id: x.gedung_id }));
+
+      dEl.onchange = () => populateCascade(dEl, depEl, "-- Departemen --", allDeps);
+      pEl.onchange = () => {
+        populateCascade(pEl, gEl, "-- Gedung --", allGdgs);
+        populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
+      };
+      gEl.onchange = () => populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
+
+      populateCascade(dEl, depEl, "-- Departemen --", allDeps);
+      populateCascade(pEl, gEl, "-- Gedung --", allGdgs);
+      populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
+    }
+
+    function renderUsersTable(users) {
+      const activeDivs = MASTERS.divisi.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
+      const activeDeps = MASTERS.departemen.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
+      const activePlts = MASTERS.plant.filter((p) => p.is_active === true || String(p.is_active).toLowerCase() === "true");
+      const activeGdgs = MASTERS.gedung.filter((g) => g.is_active === true || String(g.is_active).toLowerCase() === "true");
+      const activeLocs = MASTERS.lokasi.filter((l) => l.is_active === true || String(l.is_active).toLowerCase() === "true");
+
+      const tbody = document.getElementById("users-tbody");
+      if (!users.length) {
+        tbody.innerHTML = `<tr><td colspan="8">Belum ada user.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = users.map((u) => {
+        const isProtected = String(u.nik).trim() === "123456";
+        const updateCell = u.can_update
+          ? `<div class="inline">
+              <input type="text" id="u-nik-${u.id}" value="${escapeHtml(u.nik)}" ${isProtected ? "readonly" : ""} style="width:85px;" />
+              <input type="text" id="u-name-${u.id}" value="${escapeHtml(u.name)}" style="width:125px;" />
+              ${!isProtected ? `
+                <select id="u-role-${u.id}">
+                  <option value="user" ${u.role === "user" ? "selected" : ""}>user</option>
+                  <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+                </select>` : `<input type="hidden" id="u-role-${u.id}" value="${escapeHtml(u.role)}" />`}
+              <select id="u-div-${u.id}">
+                <option value="">-- Divisi --</option>
+                ${activeDivs.map((d) => `<option value="${d.id}" ${String(u.divisi_id) === String(d.id) ? "selected" : ""}>${escapeHtml(d.nama_divisi)}</option>`).join("")}
+              </select>
+              <select id="u-dep-${u.id}">
+                <option value="">-- Dept --</option>
+                ${activeDeps.map((dep) => `<option value="${dep.id}" ${String(u.departemen_id) === String(dep.id) ? "selected" : ""}>${escapeHtml(dep.nama_departemen)}</option>`).join("")}
+              </select>
+              <select id="u-plt-${u.id}">
+                <option value="">-- Plant --</option>
+                ${activePlts.map((p) => `<option value="${p.id}" ${String(u.plant_id) === String(p.id) ? "selected" : ""}>${escapeHtml(p.nama_plant)}</option>`).join("")}
+              </select>
+              <select id="u-gdg-${u.id}">
+                <option value="">-- Gedung --</option>
+                ${activeGdgs.map((g) => `<option value="${g.id}" ${String(u.gedung_id) === String(g.id) ? "selected" : ""}>${escapeHtml(g.nama_gedung)}</option>`).join("")}
+              </select>
+              <select id="u-loc-${u.id}">
+                <option value="">-- Lokasi --</option>
+                ${activeLocs.map((l) => `<option value="${l.id}" ${String(u.lokasi_id) === String(l.id) ? "selected" : ""}>${escapeHtml(l.nama_lokasi)}</option>`).join("")}
+              </select>
+              <input type="password" id="u-pw-${u.id}" placeholder="Password baru (opsional)" style="width:140px;" />
+              <button type="button" class="btn" onclick="updateUser(${u.id})">Update</button>
+            </div>`
+          : `<span class="muted">${isProtected ? "Hanya bisa diupdate oleh NIK 123456" : "Terkunci"}</span>`;
+
+        const deleteCell = u.can_delete
+          ? `<button type="button" class="btn btn-gray" onclick="deleteUser(${u.id}, '${escapeHtml(u.nik)}')">Delete</button>`
+          : `<span class="muted">${isProtected ? "Tidak bisa dihapus" : "-"}</span>`;
+
+        return `
+          <tr>
+            <td>${u.id}</td>
+            <td><strong>${escapeHtml(u.nik)}</strong></td>
+            <td>${escapeHtml(u.name)}</td>
+            <td>${escapeHtml(u.role)}</td>
+            <td>${escapeHtml(u.nama_divisi)} / ${escapeHtml(u.nama_departemen)}</td>
+            <td>${escapeHtml(u.nama_plant)} / ${escapeHtml(u.nama_gedung)} / ${escapeHtml(u.nama_lokasi)}</td>
+            <td>${updateCell}</td>
+            <td>${deleteCell}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function loadUsers() {
+      const res = await callApi("users_list", {}, "GET");
+      if (!res.ok) {
+        showFlash(res.message || "Gagal memuat data user.");
+        return;
+      }
+      MASTERS = res.masters || MASTERS;
+      initCreateCascade();
+      renderUsersTable(res.users || []);
+    }
+
+    async function updateUser(id) {
+      const res = await callApi("users_manage", {
+        sub_action: "update",
+        user_id: id,
+        nik: document.getElementById("u-nik-" + id).value,
+        name: document.getElementById("u-name-" + id).value,
+        role: document.getElementById("u-role-" + id).value,
+        divisi_id: document.getElementById("u-div-" + id).value,
+        departemen_id: document.getElementById("u-dep-" + id).value,
+        plant_id: document.getElementById("u-plt-" + id).value,
+        gedung_id: document.getElementById("u-gdg-" + id).value,
+        lokasi_id: document.getElementById("u-loc-" + id).value,
+        new_password: document.getElementById("u-pw-" + id).value
+      }, "POST");
+      showFlash(res.message || "Selesai");
+      if (res.ok) loadUsers();
+    }
+
+    async function deleteUser(id, nik) {
+      if (!confirm("Hapus user " + nik + "?")) return;
+      const res = await callApi("users_manage", {
+        sub_action: "delete",
+        user_id: id
+      }, "POST");
+      showFlash(res.message || "Selesai");
+      if (res.ok) loadUsers();
+    }
+
+    document.getElementById("create-user-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await callApi("users_manage", {
+        sub_action: "create",
+        nik: document.getElementById("new-nik").value,
+        name: document.getElementById("new-name").value,
+        role: document.getElementById("new-role").value,
+        divisi_id: document.getElementById("usr-divisi").value,
+        departemen_id: document.getElementById("usr-departemen").value,
+        plant_id: document.getElementById("usr-plant").value,
+        gedung_id: document.getElementById("usr-gedung").value,
+        lokasi_id: document.getElementById("usr-lokasi").value,
+        password: document.getElementById("new-password").value
+      }, "POST");
+      showFlash(res.message || "Selesai");
+      if (res.ok) {
+        e.target.reset();
+        loadUsers();
+      }
+    });
+
+    loadUsers();
+  </script>
+</body>
+</html>
