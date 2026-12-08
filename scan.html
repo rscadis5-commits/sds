@@ -2,80 +2,136 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Hasil Scan QR SDS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scan QR SDS - SDS Management</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 16px; }
-    .wrap { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
-    h2 { margin-top: 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
-    th { background: #f8fafc; width: 32%; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .menu-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0369a1; font-weight: 700; font-size: 16px; }
+    .menu-logo { height: 34px; width: auto; max-width: 96px; object-fit: contain; background: #ffffff; border: 1px solid #bae6fd; border-radius: 5px; padding: 2px; }
+    .container { max-width: 960px; margin: 20px auto; padding: 0 16px; }
+    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 18px; margin-bottom: 16px; }
+    .btn { display: inline-block; padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #0369a1; }
+    input[type="text"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 7px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    th { background: #e0f2fe; color: #0369a1; width: 220px; }
   </style>
 </head>
 <body>
-  <div class="wrap" id="scan-content">Memuat data QR...</div>
+  <header class="topbar">
+    <a href="./index.html" class="menu-brand">
+      <img src="./adf.JPG" alt="Logo ADF" class="menu-logo" onerror="this.style.display='none'" />
+      <span>SDS QR Scan Viewer</span>
+    </a>
+    <a href="./index.html" class="btn">Kembali ke Aplikasi</a>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h3 style="margin-top:0;">Cek Token QR Manual</h3>
+      <form id="manual-scan-form" style="display:flex; flex-wrap:wrap; gap:8px;">
+        <select id="scan-type" style="border:1px solid #7dd3fc; border-radius:6px; padding:7px 10px;">
+          <option value="item">Item SDS (QR-ITM-...)</option>
+          <option value="req">Request SDS (QR-REQ-...)</option>
+        </select>
+        <input type="text" id="scan-token" placeholder="Masukkan token QR..." style="flex:1; min-width:220px;" required />
+        <button type="submit" class="btn">Cek QR</button>
+      </form>
+    </div>
+
+    <div class="card" id="scan-result">
+      <p>Memuat informasi QR...</p>
+    </div>
+  </main>
+
   <script src="./config.js"></script>
   <script>
-    (async function () {
-      const qs = new URLSearchParams(window.location.search);
-      const type = qs.get("type") || "req";
-      const token = qs.get("token") || "";
-      const action = type === "item" ? "scan_item" : "scan_req";
-      const res = await callApi(action, { qr_token: token, item_token: token }, "GET");
-      const box = document.getElementById("scan-content");
+    async function runScan(type, token) {
+      const box = document.getElementById("scan-result");
+      if (!token) {
+        box.innerHTML = `<p>Silakan masukkan atau scan token QR SDS.</p>`;
+        return;
+      }
+      box.innerHTML = `<p>Mengecek token <strong>${escapeHtml(token)}</strong>...</p>`;
+
+      const action = type === "req" ? "scan_req" : "scan_item";
+      const paramKey = type === "req" ? "qr_token" : "item_token";
+      const res = await callApi(action, { [paramKey]: token }, "GET");
 
       if (!res.ok) {
-        box.innerHTML = `<h2>QR Code Tidak Ditemukan</h2><p>Token <code>${escapeHtml(token)}</code> tidak terdaftar.</p>`;
+        box.innerHTML = `<h3 style="color:#dc2626; margin-top:0;">Token Tidak Ditemukan</h3><p>Token: <code>${escapeHtml(token)}</code></p>`;
         return;
       }
 
       if (res.mode === "request") {
-        const r = res.req;
+        const r = res.req || {};
+        const itemsRows = (res.items || []).map((it, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${escapeHtml(it.nama_bahan)}</strong></td>
+            <td>${escapeHtml(it.kode_produk)}</td>
+            <td>${escapeHtml(it.qty_requested)}</td>
+            <td>${escapeHtml(it.kata_sinyal)}</td>
+            <td><code>${escapeHtml(it.item_qr_token)}</code></td>
+          </tr>`).join("") || `<tr><td colspan="6">Tidak ada item.</td></tr>`;
+
         box.innerHTML = `
-          <span class="badge">QR REQUEST SDS</span>
-          <h2 style="margin-top:8px;">${escapeHtml(r.request_code)}</h2>
+          <h3 style="margin-top:0;">Detail Request SDS: ${escapeHtml(r.request_code || "-")}</h3>
           <table>
-            <tr><th>Status</th><td><strong>${escapeHtml(r.status)}</strong></td></tr>
-            <tr><th>Pemohon</th><td>${escapeHtml(r.requester_name)} (${escapeHtml(r.requester_nik)})</td></tr>
-            <tr><th>Divisi / Departemen</th><td>${escapeHtml(r.nama_divisi)} / ${escapeHtml(r.nama_departemen)}</td></tr>
-            <tr><th>Plant / Gedung / Lokasi</th><td>${escapeHtml(r.nama_plant)} &rarr; ${escapeHtml(r.nama_gedung)} &rarr; ${escapeHtml(r.nama_lokasi)}</td></tr>
-            <tr><th>Catatan</th><td>${escapeHtml(r.catatan)}</td></tr>
+            <tr><th>Status</th><td><strong>${escapeHtml(r.status || "-")}</strong></td></tr>
+            <tr><th>Pemohon</th><td>${escapeHtml(r.requester_name || "-")} (${escapeHtml(r.requester_nik || "-")})</td></tr>
+            <tr><th>Divisi / Departemen</th><td>${escapeHtml(r.nama_divisi || "-")} / ${escapeHtml(r.nama_departemen || "-")}</td></tr>
+            <tr><th>Plant</th><td>${escapeHtml(r.nama_plant || "-")}</td></tr>
+            <tr><th>Gedung</th><td>${escapeHtml(r.nama_gedung || "-")}</td></tr>
+            <tr><th>Line</th><td>${escapeHtml(r.nama_line || "-")}</td></tr>
+            <tr><th>Lokasi</th><td>${escapeHtml(r.nama_lokasi || "-")}</td></tr>
+            <tr><th>Catatan</th><td>${escapeHtml(r.catatan || "-")}</td></tr>
           </table>
-          <h3 style="margin-top:18px;">Daftar Item SDS (${(res.items || []).length})</h3>
+          <h4 style="margin-top:18px;">Daftar Item SDS</h4>
           <table>
-            <thead><tr><th>Nama Bahan</th><th>Kode Produk</th><th>Qty</th><th>Kata Sinyal</th><th>Token Item</th></tr></thead>
-            <tbody>
-              ${(res.items || []).map((it) => `
-                <tr>
-                  <td><strong>${escapeHtml(it.nama_bahan)}</strong></td>
-                  <td>${escapeHtml(it.kode_produk)}</td>
-                  <td>${escapeHtml(it.qty_requested)}</td>
-                  <td>${escapeHtml(it.kata_sinyal)}</td>
-                  <td><code>${escapeHtml(it.item_qr_token)}</code></td>
-                </tr>`).join("")}
-            </tbody>
+            <thead>
+              <tr><th>No</th><th>Nama Bahan</th><th>Kode Produk</th><th>Qty</th><th>Kata Sinyal</th><th>Token Item</th></tr>
+            </thead>
+            <tbody>${itemsRows}</tbody>
           </table>`;
       } else {
-        const it = res.item;
+        const it = res.item || {};
         box.innerHTML = `
-          <span class="badge">QR ITEM SDS</span>
-          <h2 style="margin-top:8px;">${escapeHtml(it.nama_bahan)}</h2>
+          <h3 style="margin-top:0;">Informasi Keselamatan Item SDS</h3>
           <table>
-            <tr><th>Kode Request</th><td><strong>${escapeHtml(it.request_code)}</strong> (${escapeHtml(it.item_qr_token)})</td></tr>
-            <tr><th>Kode Produk</th><td>${escapeHtml(it.kode_produk)}</td></tr>
-            <tr><th>Supplier</th><td>${escapeHtml(it.supplier)}</td></tr>
-            <tr><th>Qty Request</th><td>${escapeHtml(it.qty_requested)}</td></tr>
-            <tr><th>Lokasi Penempatan</th><td>${escapeHtml(it.nama_plant)} &rarr; ${escapeHtml(it.nama_gedung)} &rarr; ${escapeHtml(it.nama_lokasi)}</td></tr>
-            <tr><th>Kata Sinyal</th><td><strong>${escapeHtml(it.kata_sinyal)}</strong></td></tr>
-            <tr><th>Pernyataan Bahaya</th><td>${escapeHtml(it.pernyataan_bahaya)}</td></tr>
-            <tr><th>Penanganan</th><td>${escapeHtml(it.penanganan)}</td></tr>
-            <tr><th>Penyimpanan</th><td>${escapeHtml(it.penyimpanan)}</td></tr>
-            <tr><th>APD</th><td>Napas: ${escapeHtml(it.apd_napas)} | Tangan: ${escapeHtml(it.apd_tangan)} | Mata: ${escapeHtml(it.apd_mata)} | Kulit: ${escapeHtml(it.apd_kulit)}</td></tr>
+            <tr><th>Kode Request</th><td><strong>${escapeHtml(it.request_code || "-")}</strong></td></tr>
+            <tr><th>Token Item</th><td><code>${escapeHtml(it.item_qr_token || "-")}</code></td></tr>
+            <tr><th>Nama Bahan</th><td><strong>${escapeHtml(it.nama_bahan || "-")}</strong></td></tr>
+            <tr><th>Kode Produk</th><td>${escapeHtml(it.kode_produk || "-")}</td></tr>
+            <tr><th>Supplier</th><td>${escapeHtml(it.supplier || "-")}</td></tr>
+            <tr><th>Kata Sinyal</th><td><strong>${escapeHtml(it.kata_sinyal || "-")}</strong></td></tr>
+            <tr><th>Pernyataan Bahaya</th><td>${escapeHtml(it.pernyataan_bahaya || "-")}</td></tr>
+            <tr><th>Penanganan</th><td>${escapeHtml(it.penanganan || "-")}</td></tr>
+            <tr><th>Penyimpanan</th><td>${escapeHtml(it.penyimpanan || "-")}</td></tr>
+            <tr><th>APD Pernapasan</th><td>${escapeHtml(it.apd_napas || "-")}</td></tr>
+            <tr><th>APD Tangan</th><td>${escapeHtml(it.apd_tangan || "-")}</td></tr>
+            <tr><th>APD Mata</th><td>${escapeHtml(it.apd_mata || "-")}</td></tr>
+            <tr><th>APD Kulit</th><td>${escapeHtml(it.apd_kulit || "-")}</td></tr>
+            <tr><th>Area Penempatan</th><td>${escapeHtml(it.nama_plant || "-")} &rarr; ${escapeHtml(it.nama_gedung || "-")} &rarr; ${escapeHtml(it.nama_line || "-")} &rarr; ${escapeHtml(it.nama_lokasi || "-")}</td></tr>
           </table>`;
       }
-    })();
+    }
+
+    document.getElementById("manual-scan-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const type = document.getElementById("scan-type").value;
+      const token = document.getElementById("scan-token").value.trim();
+      runScan(type, token);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const qType = (params.get("type") || "item").toLowerCase();
+    const qToken = (params.get("token") || "").trim();
+    document.getElementById("scan-type").value = qType === "req" ? "req" : "item";
+    document.getElementById("scan-token").value = qToken;
+    runScan(qType, qToken);
   </script>
 </body>
 </html>
