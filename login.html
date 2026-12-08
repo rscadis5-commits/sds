@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Login &amp; Scan QR - SDS Management</title>
   <style>
     body {
@@ -250,9 +251,6 @@
     }
 
     function saveLoginSession(token, user) {
-      if (typeof setSession === "function") {
-        setSession(token, user);
-      }
       if (token) {
         localStorage.setItem("sds_token", token);
         localStorage.setItem("token", token);
@@ -265,6 +263,11 @@
         localStorage.setItem("user", rawUser);
         sessionStorage.setItem("sds_user", rawUser);
         sessionStorage.setItem("user", rawUser);
+      }
+      if (typeof window.setSession === "function") {
+        window.setSession(token, user);
+      } else if (typeof window.saveSession === "function") {
+        window.saveSession(token, user);
       }
     }
 
