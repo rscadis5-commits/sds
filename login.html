@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - SDS Management</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .login-card { width: 100%; max-width: 380px; background: #ffffff; border: 1px solid #bae6fd; border-radius: 10px; padding: 24px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.08); }
+    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .login-logo { height: 48px; width: auto; max-width: 120px; object-fit: contain; border-radius: 6px; border: 1px solid #bae6fd; background: #ffffff; padding: 2px; }
+    h2 { margin: 0 0 4px; font-size: 20px; color: #0369a1; }
+    .muted { color: #0284c7; font-size: 13px; margin: 0 0 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #0c4a6e; }
+    input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #7dd3fc; border-radius: 6px; font-size: 14px; margin-bottom: 14px; color: #0c4a6e; background: #f8fcff; }
+    button { width: 100%; padding: 10px 14px; border: 0; border-radius: 6px; background: #0284c7; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    .flash { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-brand">
+      <img src="./adf.JPG" alt="Logo ADF" class="login-logo" onerror="this.style.display='none'" />
+      <div>
+        <h2>SDS Management</h2>
+        <p class="muted" style="margin:0;">Masuk menggunakan NIK dan password</p>
+      </div>
+    </div>
+    <div id="err-box" class="flash" style="display:none;"></div>
+    <form id="login-form">
+      <label for="nik">NIK</label>
+      <input id="nik" type="text" required autofocus placeholder="Masukkan NIK" />
+      <label for="password">Password</label>
+      <input id="password" type="password" required placeholder="Masukkan password" />
+      <button type="submit" id="btn-login">Login</button>
+    </form>
+  </div>
+
+  <script src="./config.js"></script>
+  <script>
+    if (getToken() && getCurrentUser()) {
+      window.location.href = "./index.html";
+    }
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btn-login");
+      const errBox = document.getElementById("err-box");
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+      try {
+        const res = await callApi("login", {
+          nik: document.getElementById("nik").value.trim(),
+          password: document.getElementById("password").value
+        }, "POST");
+        if (res.ok && res.token && res.user) {
+          saveSession(res.token, res.user);
+          window.location.href = "./index.html";
+        } else {
+          errBox.textContent = res.message || "NIK atau password salah.";
+          errBox.style.display = "block";
+        }
+      } catch (err) {
+        errBox.textContent = "Gagal terhubung ke server: " + err.message;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Login";
+      }
+    });
+  </script>
+</body>
+</html>
