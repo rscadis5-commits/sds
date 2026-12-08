@@ -12,7 +12,7 @@
     .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
-    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .container { max-width: 1400px; margin: 18px auto; padding: 0 16px; }
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
@@ -38,8 +38,8 @@
     <div class="card" id="create-user-card" style="display:none;">
       <h3>Tambah User Baru</h3>
       <form id="create-user-form" class="inline">
-        <input type="text" id="new-nik" required placeholder="NIK" style="width:110px;" />
-        <input type="text" id="new-name" required placeholder="Nama Lengkap" style="width:170px;" />
+        <input type="text" id="new-nik" required placeholder="NIK" style="width:105px;" />
+        <input type="text" id="new-name" required placeholder="Nama Lengkap" style="width:165px;" />
         <select id="new-role">
           <option value="user">user</option>
           <option value="admin">admin</option>
@@ -49,9 +49,10 @@
         <select id="usr-departemen"></select>
         <select id="usr-plant"></select>
         <select id="usr-gedung"></select>
+        <select id="usr-line"></select>
         <select id="usr-lokasi"></select>
 
-        <input type="password" id="new-password" required placeholder="Password (min 4)" style="width:140px;" />
+        <input type="password" id="new-password" required placeholder="Password (min 4)" style="width:135px;" />
         <button type="submit" class="btn btn-green">Simpan User</button>
       </form>
     </div>
@@ -66,7 +67,7 @@
             <th>Nama</th>
             <th>Role</th>
             <th>Divisi / Departemen</th>
-            <th>Plant / Gedung / Lokasi</th>
+            <th>Plant / Gedung / Line / Lokasi</th>
             <th>Update &amp; Reset Password</th>
             <th>Hapus</th>
           </tr>
@@ -89,7 +90,7 @@
       document.getElementById("create-user-card").style.display = "block";
     }
 
-    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], lokasi: [] };
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
 
     function showFlash(msg) {
       const box = document.getElementById("flash-box");
@@ -97,44 +98,45 @@
       box.style.display = "block";
     }
 
+    function isTrue(v) {
+      return v === true || String(v).toLowerCase() === "true" || String(v) === "1";
+    }
+
     function initCreateCascade() {
       const dEl = document.getElementById("usr-divisi");
       const depEl = document.getElementById("usr-departemen");
       const pEl = document.getElementById("usr-plant");
       const gEl = document.getElementById("usr-gedung");
+      const lnEl = document.getElementById("usr-line");
       const lEl = document.getElementById("usr-lokasi");
 
-      const activeDivs = MASTERS.divisi.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
-      const activeDeps = MASTERS.departemen.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
-      const activePlts = MASTERS.plant.filter((p) => p.is_active === true || String(p.is_active).toLowerCase() === "true");
-      const activeGdgs = MASTERS.gedung.filter((g) => g.is_active === true || String(g.is_active).toLowerCase() === "true");
-      const activeLocs = MASTERS.lokasi.filter((l) => l.is_active === true || String(l.is_active).toLowerCase() === "true");
+      const activeDivs = (MASTERS.divisi || []).filter((d) => isTrue(d.is_active));
+      const activeDeps = (MASTERS.departemen || []).filter((d) => isTrue(d.is_active));
+      const activePlts = (MASTERS.plant || []).filter((p) => isTrue(p.is_active));
+      const activeGdgs = (MASTERS.gedung || []).filter((g) => isTrue(g.is_active));
+      const activeLines = (MASTERS.line || []).filter((ln) => isTrue(ln.is_active));
+      const activeLocs = (MASTERS.lokasi || []).filter((l) => isTrue(l.is_active));
 
       dEl.innerHTML = `<option value="">-- Divisi --</option>` + activeDivs.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
-      pEl.innerHTML = `<option value="">-- Plant --</option>` + activePlts.map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
-
       const allDeps = activeDeps.map((x) => ({ id: x.id, label: x.nama_departemen, parent_id: x.divisi_id }));
-      const allGdgs = activeGdgs.map((x) => ({ id: x.id, label: x.nama_gedung, parent_id: x.plant_id }));
-      const allLocs = activeLocs.map((x) => ({ id: x.id, label: x.nama_lokasi, parent_id: x.gedung_id }));
-
       dEl.onchange = () => populateCascade(dEl, depEl, "-- Departemen --", allDeps);
-      pEl.onchange = () => {
-        populateCascade(pEl, gEl, "-- Gedung --", allGdgs);
-        populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
-      };
-      gEl.onchange = () => populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
-
       populateCascade(dEl, depEl, "-- Departemen --", allDeps);
-      populateCascade(pEl, gEl, "-- Gedung --", allGdgs);
-      populateCascade(gEl, lEl, "-- Lokasi --", allLocs);
+
+      bindFacilityCascade(pEl, gEl, lnEl, lEl, {
+        plant: activePlts,
+        gedung: activeGdgs,
+        line: activeLines,
+        lokasi: activeLocs
+      }, "-- ");
     }
 
     function renderUsersTable(users) {
-      const activeDivs = MASTERS.divisi.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
-      const activeDeps = MASTERS.departemen.filter((d) => d.is_active === true || String(d.is_active).toLowerCase() === "true");
-      const activePlts = MASTERS.plant.filter((p) => p.is_active === true || String(p.is_active).toLowerCase() === "true");
-      const activeGdgs = MASTERS.gedung.filter((g) => g.is_active === true || String(g.is_active).toLowerCase() === "true");
-      const activeLocs = MASTERS.lokasi.filter((l) => l.is_active === true || String(l.is_active).toLowerCase() === "true");
+      const activeDivs = (MASTERS.divisi || []).filter((d) => isTrue(d.is_active));
+      const activeDeps = (MASTERS.departemen || []).filter((d) => isTrue(d.is_active));
+      const activePlts = (MASTERS.plant || []).filter((p) => isTrue(p.is_active));
+      const activeGdgs = (MASTERS.gedung || []).filter((g) => isTrue(g.is_active));
+      const activeLines = (MASTERS.line || []).filter((ln) => isTrue(ln.is_active));
+      const activeLocs = (MASTERS.lokasi || []).filter((l) => isTrue(l.is_active));
 
       const tbody = document.getElementById("users-tbody");
       if (!users.length) {
@@ -146,8 +148,8 @@
         const isProtected = String(u.nik).trim() === "123456";
         const updateCell = u.can_update
           ? `<div class="inline">
-              <input type="text" id="u-nik-${u.id}" value="${escapeHtml(u.nik)}" ${isProtected ? "readonly" : ""} style="width:85px;" />
-              <input type="text" id="u-name-${u.id}" value="${escapeHtml(u.name)}" style="width:125px;" />
+              <input type="text" id="u-nik-${u.id}" value="${escapeHtml(u.nik)}" ${isProtected ? "readonly" : ""} style="width:80px;" />
+              <input type="text" id="u-name-${u.id}" value="${escapeHtml(u.name)}" style="width:120px;" />
               ${!isProtected ? `
                 <select id="u-role-${u.id}">
                   <option value="user" ${u.role === "user" ? "selected" : ""}>user</option>
@@ -169,11 +171,15 @@
                 <option value="">-- Gedung --</option>
                 ${activeGdgs.map((g) => `<option value="${g.id}" ${String(u.gedung_id) === String(g.id) ? "selected" : ""}>${escapeHtml(g.nama_gedung)}</option>`).join("")}
               </select>
+              <select id="u-ln-${u.id}">
+                <option value="">-- Line --</option>
+                ${activeLines.map((ln) => `<option value="${ln.id}" ${String(u.line_id) === String(ln.id) ? "selected" : ""}>${escapeHtml(ln.nama_line)}</option>`).join("")}
+              </select>
               <select id="u-loc-${u.id}">
                 <option value="">-- Lokasi --</option>
                 ${activeLocs.map((l) => `<option value="${l.id}" ${String(u.lokasi_id) === String(l.id) ? "selected" : ""}>${escapeHtml(l.nama_lokasi)}</option>`).join("")}
               </select>
-              <input type="password" id="u-pw-${u.id}" placeholder="Password baru (opsional)" style="width:140px;" />
+              <input type="password" id="u-pw-${u.id}" placeholder="Password baru (opsional)" style="width:130px;" />
               <button type="button" class="btn" onclick="updateUser(${u.id})">Update</button>
             </div>`
           : `<span class="muted">${isProtected ? "Hanya bisa diupdate oleh NIK 123456" : "Terkunci"}</span>`;
@@ -182,6 +188,7 @@
           ? `<button type="button" class="btn btn-gray" onclick="deleteUser(${u.id}, '${escapeHtml(u.nik)}')">Delete</button>`
           : `<span class="muted">${isProtected ? "Tidak bisa dihapus" : "-"}</span>`;
 
+        const facSummary = [u.nama_plant, u.nama_gedung, u.nama_line, u.nama_lokasi].filter((x) => x && x !== "-").join(" / ") || "-";
         return `
           <tr>
             <td>${u.id}</td>
@@ -189,7 +196,7 @@
             <td>${escapeHtml(u.name)}</td>
             <td>${escapeHtml(u.role)}</td>
             <td>${escapeHtml(u.nama_divisi)} / ${escapeHtml(u.nama_departemen)}</td>
-            <td>${escapeHtml(u.nama_plant)} / ${escapeHtml(u.nama_gedung)} / ${escapeHtml(u.nama_lokasi)}</td>
+            <td>${escapeHtml(facSummary)}</td>
             <td>${updateCell}</td>
             <td>${deleteCell}</td>
           </tr>`;
@@ -218,6 +225,7 @@
         departemen_id: document.getElementById("u-dep-" + id).value,
         plant_id: document.getElementById("u-plt-" + id).value,
         gedung_id: document.getElementById("u-gdg-" + id).value,
+        line_id: document.getElementById("u-ln-" + id).value,
         lokasi_id: document.getElementById("u-loc-" + id).value,
         new_password: document.getElementById("u-pw-" + id).value
       }, "POST");
@@ -246,6 +254,7 @@
         departemen_id: document.getElementById("usr-departemen").value,
         plant_id: document.getElementById("usr-plant").value,
         gedung_id: document.getElementById("usr-gedung").value,
+        line_id: document.getElementById("usr-line").value,
         lokasi_id: document.getElementById("usr-lokasi").value,
         password: document.getElementById("new-password").value
       }, "POST");
