@@ -69,7 +69,7 @@
     <div id="err-box" class="err"></div>
     <form id="login-form">
       <label for="nik">NIK</label>
-      <input id="nik" type="text" required autofocus placeholder="Masukkan NIK" />
+      <input id="nik" type="text" required autofocus placeholder="Masukkan NIK (123456)" />
 
       <label for="password">Password</label>
       <input id="password" type="password" required placeholder="Masukkan password" />
@@ -79,7 +79,7 @@
   </div>
 
   <script type="module">
-    import { gasPost, setSessionUser } from './assets/api.js';
+    import { gasPost, setSessionUser } from './api.js';
 
     const errBox = document.getElementById('err-box');
     const btn = document.getElementById('btn-login');
