@@ -1,36 +1,32 @@
-const SDS_CONFIG = {
-  // Ganti dengan URL Web App Google Apps Script Anda (berakhiran /exec)
+const APP_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbxYQ8uGuG35Fv_Wwc8n9BSjtKfh2JYtOdzIQU7-gahthlxc32vA8--7Vszz5IVOji3w/exec",
-  APP_NAME: "SDS Management",
-  LOGO_URL: "./adf.JPG", // Ganti jika path/nama file logo Anda berbeda
-  SESSION_KEY: "sds_user_session"
+  LOGO_URL: "./adf.JPG"
 };
 
-function escapeHtml(val) {
-  return String(val ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+function getToken() {
+  return sessionStorage.getItem("sds_token") || localStorage.getItem("sds_token") || "";
 }
 
-function getSessionUser() {
+function getCurrentUser() {
   try {
-    const raw = localStorage.getItem(SDS_CONFIG.SESSION_KEY) || sessionStorage.getItem(SDS_CONFIG.SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
+    return JSON.parse(sessionStorage.getItem("sds_user") || localStorage.getItem("sds_user") || "null");
+  } catch (_) {
     return null;
   }
 }
 
-function requireAuthOrRedirect(loginPage = "./login.html") {
-  const user = getSessionUser();
-  if (!user && typeof window.SDS_REQUIRE_AUTH !== "undefined" && window.SDS_REQUIRE_AUTH) {
-    window.location.href = loginPage;
-    return null;
-  }
-  return user || { nama: "User", nik: "-" };
+function saveSession(token, user) {
+  sessionStorage.setItem("sds_token", token);
+  sessionStorage.setItem("sds_user", JSON.stringify(user));
+  localStorage.setItem("sds_token", token);
+  localStorage.setItem("sds_user", JSON.stringify(user));
+}
+
+function clearSession() {
+  sessionStorage.removeItem("sds_token");
+  sessionStorage.removeItem("sds_user");
+  localStorage.removeItem("sds_token");
+  localStorage.removeItem("sds_user");
 }
 
 function ensureFixedTopbarStyle() {
@@ -47,16 +43,6 @@ function ensureFixedTopbarStyle() {
       width: 100% !important;
       box-sizing: border-box !important;
       z-index: 9999 !important;
-    }
-    .menu-logo {
-      height: 34px;
-      width: auto;
-      max-width: 96px;
-      object-fit: contain;
-      background: #ffffff;
-      border: 1px solid #bae6fd;
-      border-radius: 5px;
-      padding: 2px;
     }
     @media print {
       body { padding-top: 0 !important; }
@@ -81,162 +67,134 @@ window.addEventListener("DOMContentLoaded", () => {
 window.addEventListener("load", syncTopbarOffset);
 window.addEventListener("resize", syncTopbarOffset);
 
-function renderTopbar(activePage = "index") {
+async function callApi(action, payload = {}, method = "GET") {
+  const token = getToken();
+  const frontendUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, "");
+
+  if (method === "GET") {
+    const url = new URL(APP_CONFIG.API_URL);
+    url.searchParams.set("action", action);
+    if (token) url.searchParams.set("token", token);
+    url.searchParams.set("frontend_url", frontendUrl);
+    Object.entries(payload).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v) !== "") {
+        url.searchParams.set(k, String(v));
+      }
+    });
+    const res = await fetch(url.toString(), { method: "GET" });
+    const data = await res.json();
+    if (data.error === "UNAUTHORIZED") {
+      clearSession();
+      window.location.href = "./login.html";
+      throw new Error(data.message);
+    }
+    return data;
+  }
+
+  const res = await fetch(APP_CONFIG.API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ action, token, frontend_url: frontendUrl }, payload))
+  });
+  const data = await res.json();
+  if (data.error === "UNAUTHORIZED") {
+    clearSession();
+    window.location.href = "./login.html";
+    throw new Error(data.message);
+  }
+  return data;
+}
+
+function requireAuthOrRedirect() {
+  const user = getCurrentUser();
+  if (!getToken() || !user) {
+    window.location.href = "./login.html";
+    return null;
+  }
+  return user;
+}
+
+function renderTopbar(activePage) {
   ensureFixedTopbarStyle();
   setTimeout(syncTopbarOffset, 0);
 
-  const navItems = [
-    { key: "index", label: "Data & Request SDS", href: "./index.html" },
-    { key: "master", label: "Master Data", href: "./master.html" },
-    { key: "scan", label: "Scan QR", href: "./scan.html" },
-    { key: "report", label: "Laporan", href: "./report.html" }
-  ];
-
-  const linksHtml = navItems
-    .map((item) => {
-      const cls = item.key === activePage ? ' class="active"' : "";
-      return `<a href="${item.href}"${cls}>${escapeHtml(item.label)}</a>`;
-    })
-    .join("");
-
-  const logoSrc = String(SDS_CONFIG.LOGO_URL || "").trim();
-  const logoHtml = logoSrc
-    ? `<img src="${escapeHtml(logoSrc)}" alt="Logo ${escapeHtml(SDS_CONFIG.APP_NAME)}" class="menu-logo" onload="syncTopbarOffset()" onerror="this.style.display='none'; syncTopbarOffset();" />`
-    : "";
-
+  const user = getCurrentUser();
+  const showUsers = user && (user.role === "admin" || String(user.nik) === "123456");
+  const showAdmin = user && user.role === "admin";
   return `
     <header class="topbar">
-      <a href="./index.html" class="menu-brand">
-        ${logoHtml}
-        <span>${escapeHtml(SDS_CONFIG.APP_NAME)}</span>
-      </a>
-      <nav class="nav-links">
-        ${linksHtml}
-      </nav>
+      <div class="inline">
+        <a href="./index.html" class="menu-brand">
+          <img src="${APP_CONFIG.LOGO_URL}" alt="Logo ADF" class="menu-logo" onload="syncTopbarOffset()" onerror="this.style.display='none'; syncTopbarOffset();" />
+          <span>SDS Management</span>
+        </a>
+        <nav class="nav-links">
+          <a href="./index.html" class="${activePage === "index" ? "active" : ""}">Data &amp; Request SDS</a>
+          <a href="./dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">Dashboard</a>
+          <a href="./report.html" class="${activePage === "report" ? "active" : ""}">Report</a>
+          ${showAdmin ? `<a href="./master_org.html" class="${activePage === "master_org" ? "active" : ""}">Master Org &amp; Facility</a>` : ""}
+          ${showUsers ? `<a href="./users.html" class="${activePage === "users" ? "active" : ""}">Users</a>` : ""}
+        </nav>
+      </div>
+      ${user ? `
+        <div class="inline">
+          <span style="font-size:13px; font-weight:600; color:#0369a1;">${escapeHtml(user.name)} (${escapeHtml(user.nik)})</span>
+          <button type="button" class="btn btn-gray" onclick="logoutApp()">Logout</button>
+        </div>` : ""}
     </header>
   `;
 }
 
-function populateCascade(parentEl, childEl, placeholderText, items) {
-  if (!parentEl || !childEl) return;
-  const parentVal = String(parentEl.value || "");
-  const prevChildVal = String(childEl.value || "");
-  const filtered = (items || []).filter((it) => {
-    if (!parentVal) return true;
-    return String(it.parent_id ?? "") === parentVal;
-  });
-
-  childEl.innerHTML =
-    `<option value="">${escapeHtml(placeholderText)}</option>` +
-    filtered
-      .map((it) => `<option value="${escapeHtml(it.id)}">${escapeHtml(it.label)}</option>`)
-      .join("");
-
-  if (prevChildVal && filtered.some((it) => String(it.id) === prevChildVal)) {
-    childEl.value = prevChildVal;
-  } else {
-    childEl.value = "";
-  }
+async function logoutApp() {
+  try { await callApi("logout", {}, "POST"); } catch (_) {}
+  clearSession();
+  window.location.href = "./login.html";
 }
 
-function bindFacilityCascade(plantEl, gedungEl, lineEl, lokasiEl, masters, prefix = "-- Pilih ") {
-  const m = masters || {};
-  const allGedung = (m.gedung || []).map((g) => ({
-    id: g.id,
-    label: g.nama_gedung,
-    parent_id: g.plant_id
-  }));
-  const allLine = (m.line || []).map((ln) => ({
-    id: ln.id,
-    label: ln.nama_line,
-    parent_id: ln.gedung_id
-  }));
-  const allLokasi = (m.lokasi || []).map((lk) => ({
-    id: lk.id,
-    label: lk.nama_lokasi,
-    parent_id: lk.line_id || lk.gedung_id
-  }));
-
-  if (plantEl) {
-    plantEl.innerHTML =
-      `<option value="">${escapeHtml(prefix)}Plant</option>` +
-      (m.plant || [])
-        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nama_plant)}</option>`)
-        .join("");
-  }
-
-  const refreshFromPlant = () => {
-    populateCascade(plantEl, gedungEl, `${prefix}Gedung`, allGedung);
-    refreshFromGedung();
-  };
-
-  const refreshFromGedung = () => {
-    if (gedungEl && lineEl) {
-      populateCascade(gedungEl, lineEl, `${prefix}Line`, allLine);
-    }
-    refreshFromLineOrGedung();
-  };
-
-  const refreshFromLineOrGedung = () => {
-    if (!lokasiEl) return;
-    const hasLineFilter = lineEl && String(lineEl.value || "") !== "";
-    if (hasLineFilter) {
-      const lineMatches = allLokasi.filter((lk) => String(lk.parent_id ?? "") === String(lineEl.value));
-      lokasiEl.innerHTML =
-        `<option value="">${escapeHtml(prefix)}Lokasi</option>` +
-        lineMatches
-          .map((lk) => `<option value="${escapeHtml(lk.id)}">${escapeHtml(lk.label)}</option>`)
-          .join("");
-    } else {
-      populateCascade(gedungEl, lokasiEl, `${prefix}Lokasi`, allLokasi);
-    }
-  };
-
-  if (plantEl) plantEl.onchange = refreshFromPlant;
-  if (gedungEl) gedungEl.onchange = refreshFromGedung;
-  if (lineEl) lineEl.onchange = refreshFromLineOrGedung;
-
-  refreshFromPlant();
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
-async function callApi(action, payload = {}, method = "GET") {
-  const endpoint = SDS_CONFIG.API_URL;
-  if (!endpoint) {
-    return { ok: false, message: "API_URL belum dikonfigurasi pada config.js." };
-  }
-
-  const user = getSessionUser();
-  const params = Object.assign({}, payload, {
-    action,
-    nik: payload.nik || (user && user.nik) || ""
+function populateCascade(parentSelect, childSelect, emptyLabel, allChildren, presetVal = "") {
+  const pVal = parentSelect.value;
+  childSelect.innerHTML = `<option value="">${escapeHtml(emptyLabel)}</option>`;
+  const list = pVal ? allChildren.filter((x) => String(x.parent_id) === String(pVal)) : allChildren;
+  list.forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = item.label;
+    if (presetVal && String(item.id) === String(presetVal)) opt.selected = true;
+    childSelect.appendChild(opt);
   });
+}
 
-  try {
-    if (method.toUpperCase() === "GET") {
-      const qs = new URLSearchParams();
-      Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && String(v) !== "") {
-          qs.append(k, String(v));
-        }
-      });
-      const sep = endpoint.includes("?") ? "&" : "?";
-      const resp = await fetch(`${endpoint}${sep}${qs.toString()}`, {
-        method: "GET",
-        redirect: "follow"
-      });
-      const text = await resp.text();
-      return JSON.parse(text);
-    } else {
-      const resp = await fetch(endpoint, {
-        method: "POST",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(params)
-      });
-      const text = await resp.text();
-      return JSON.parse(text);
-    }
-  } catch (err) {
-    return { ok: false, message: "Kesalahan jaringan/API: " + (err && err.message ? err.message : String(err)) };
-  }
+function bindFacilityCascade(pEl, gEl, lnEl, lEl, masters, prefix = "-- Pilih ") {
+  const allGdgs = (masters.gedung || []).map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
+  const allLines = (masters.line || []).map((ln) => ({ id: ln.id, label: ln.nama_line, parent_id: ln.gedung_id }));
+  const allLocs = (masters.lokasi || []).map((l) => ({ id: l.id, label: l.nama_lokasi, parent_id: l.line_id }));
+
+  pEl.innerHTML = `<option value="">${prefix}Plant</option>` +
+    (masters.plant || []).map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
+
+  const syncFromPlant = () => {
+    populateCascade(pEl, gEl, `${prefix}Gedung`, allGdgs);
+    populateCascade(gEl, lnEl, `${prefix}Line`, allLines);
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+  const syncFromGedung = () => {
+    populateCascade(gEl, lnEl, `${prefix}Line`, allLines);
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+  const syncFromLine = () => {
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+
+  pEl.onchange = syncFromPlant;
+  gEl.onchange = syncFromGedung;
+  lnEl.onchange = syncFromLine;
+  syncFromPlant();
 }
