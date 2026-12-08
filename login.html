@@ -3,72 +3,517 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login - SDS Management</title>
+  <title>Login &amp; Scan QR - SDS Management</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .login-card { width: 100%; max-width: 380px; background: #ffffff; border: 1px solid #bae6fd; border-radius: 10px; padding: 24px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.08); }
-    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-    .login-logo { height: 48px; width: auto; max-width: 120px; object-fit: contain; border-radius: 6px; border: 1px solid #bae6fd; background: #ffffff; padding: 2px; }
-    h2 { margin: 0 0 4px; font-size: 20px; color: #0369a1; }
-    .muted { color: #0284c7; font-size: 13px; margin: 0 0 16px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #0c4a6e; }
-    input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #7dd3fc; border-radius: 6px; font-size: 14px; margin-bottom: 14px; color: #0c4a6e; background: #f8fcff; }
-    button { width: 100%; padding: 10px 14px; border: 0; border-radius: 6px; background: #0284c7; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #0369a1; }
-    .flash { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 14px; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0f9ff;
+      color: #0c4a6e;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+      box-sizing: border-box;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .box {
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 22px;
+      box-shadow: 0 6px 20px rgba(3, 105, 161, 0.08);
+    }
+    h2, h3 {
+      margin: 0 0 6px;
+      color: #0369a1;
+    }
+    .muted {
+      color: #0284c7;
+      font-size: 13px;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #0c4a6e;
+    }
+    input[type="text"], input[type="password"], input[type="file"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #7dd3fc;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      background: #f8fcff;
+      color: #0c4a6e;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: 0;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn-green { background: #16a34a; }
+    .btn-green:hover { background: #15803d; }
+    .btn-red { background: #dc2626; }
+    .btn-red:hover { background: #b91c1c; }
+    .btn-gray { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .btn-gray:hover { background: #bae6fd; }
+    .err {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .info-msg {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-top: 10px;
+      display: none;
+    }
+    .camera-box {
+      margin-top: 12px;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      padding: 10px;
+      background: #f8fcff;
+      display: none;
+    }
+    video#qr-video {
+      width: 100%;
+      max-height: 260px;
+      border-radius: 6px;
+      background: #0c4a6e;
+      object-fit: cover;
+    }
+    .result-card {
+      margin-top: 14px;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      padding: 14px;
+      background: #f8fcff;
+      display: none;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .badge-req { background: #dcfce7; color: #15803d; }
+    .badge-item { background: #e0f2fe; color: #0369a1; }
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    .meta-table td {
+      padding: 5px 6px;
+      border-bottom: 1px solid #e0f2fe;
+      vertical-align: top;
+    }
+    .meta-table td:first-child {
+      width: 135px;
+      font-weight: 600;
+      color: #0369a1;
+    }
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .items-table th, .items-table td {
+      padding: 6px;
+      border-bottom: 1px solid #e0f2fe;
+      text-align: left;
+    }
+    .items-table th {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
   </style>
 </head>
 <body>
-  <div class="login-card">
-    <div class="login-brand">
-      <img src="./adf.JPG" alt="Logo ADF" class="login-logo" onerror="this.style.display='none'" />
-      <div>
-        <h2>SDS Management</h2>
-        <p class="muted" style="margin:0;">Masuk menggunakan NIK dan password</p>
-      </div>
+  <div class="wrap">
+    <!-- FORM LOGIN -->
+    <div class="box">
+      <h2>Login SDS Management</h2>
+      <p class="muted">Masuk menggunakan NIK dan password akun Anda.</p>
+
+      <div id="err-box" class="err"></div>
+
+      <form id="form-login">
+        <div class="field">
+          <label for="nik">NIK</label>
+          <input type="text" id="nik" name="nik" autocomplete="username" placeholder="Masukkan NIK" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" class="btn" style="width:100%;">Login</button>
+      </form>
     </div>
-    <div id="err-box" class="flash" style="display:none;"></div>
-    <form id="login-form">
-      <label for="nik">NIK</label>
-      <input id="nik" type="text" required autofocus placeholder="Masukkan NIK" />
-      <label for="password">Password</label>
-      <input id="password" type="password" required placeholder="Masukkan password" />
-      <button type="submit" id="btn-login">Login</button>
-    </form>
+
+    <!-- FITUR SCAN QR PUBLIK (TANPA LOGIN) -->
+    <div class="box">
+      <h3>Scan QR Request / Item (Tanpa Login)</h3>
+      <p class="muted">
+        Scan QR Request maupun QR Item Request menggunakan kamera, pilih file gambar QR, atau tempel URL/token QR untuk langsung melihat informasinya.
+      </p>
+
+      <div class="btn-row">
+        <button type="button" id="btn-start-cam" class="btn btn-green" onclick="toggleCameraScan()">Buka Kamera Scan</button>
+        <button type="button" id="btn-stop-cam" class="btn btn-red" style="display:none;" onclick="stopCameraScan()">Tutup Kamera</button>
+        <label class="btn btn-gray" style="margin:0;">
+          Pilih Gambar QR
+          <input type="file" id="qr-file-input" accept="image/*" style="display:none;" onchange="handleQrImageFile(event)" />
+        </label>
+      </div>
+
+      <div id="camera-box" class="camera-box">
+        <video id="qr-video" playsinline muted></video>
+        <div id="camera-status" class="muted" style="margin:6px 0 0;">Mengaktifkan kamera...</div>
+      </div>
+
+      <div class="field" style="margin-top:12px;">
+        <label for="qr-manual-input">URL atau Token QR (QR-REQ-... / QR-ITM-...)</label>
+        <div style="display:flex; gap:8px;">
+          <input
+            type="text"
+            id="qr-manual-input"
+            placeholder="Tempel link scan atau token QR di sini..."
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupQrInput(); }"
+          />
+          <button type="button" class="btn" onclick="lookupQrInput()">Cek QR</button>
+        </div>
+      </div>
+
+      <div id="qr-info-msg" class="info-msg"></div>
+      <div id="qr-result" class="result-card"></div>
+    </div>
   </div>
 
   <script src="./config.js"></script>
   <script>
-    if (getToken() && getCurrentUser()) {
-      window.location.href = "./index.html";
+    let camStream = null;
+    let scanRafId = null;
+    let qrDetector = null;
+    let lastDetectedRaw = "";
+
+    function showErr(msg) {
+      const box = document.getElementById("err-box");
+      box.textContent = msg;
+      box.style.display = "block";
     }
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById("btn-login");
-      const errBox = document.getElementById("err-box");
-      errBox.style.display = "none";
-      btn.disabled = true;
-      btn.textContent = "Memproses...";
+
+    function showQrMsg(msg, isError = false) {
+      const box = document.getElementById("qr-info-msg");
+      box.textContent = msg;
+      box.style.display = "block";
+      box.style.background = isError ? "#fee2e2" : "#e0f2fe";
+      box.style.color = isError ? "#991b1b" : "#0369a1";
+      box.style.borderColor = isError ? "#fca5a5" : "#7dd3fc";
+    }
+
+    function parseQrPayload(rawText) {
+      const text = String(rawText || "").trim();
+      if (!text) return { type: "", token: "" };
+
       try {
-        const res = await callApi("login", {
-          nik: document.getElementById("nik").value.trim(),
-          password: document.getElementById("password").value
-        }, "POST");
-        if (res.ok && res.token && res.user) {
-          saveSession(res.token, res.user);
-          window.location.href = "./index.html";
-        } else {
-          errBox.textContent = res.message || "NIK atau password salah.";
-          errBox.style.display = "block";
+        const parsedUrl = new URL(text);
+        const qType = (parsedUrl.searchParams.get("type") || "").trim().toLowerCase();
+        const qToken = (
+          parsedUrl.searchParams.get("token") ||
+          parsedUrl.searchParams.get("item_token") ||
+          parsedUrl.searchParams.get("qr_token") ||
+          ""
+        ).trim();
+        if (qToken) {
+          if (qType === "item" || qToken.toUpperCase().startsWith("QR-ITM-")) {
+            return { type: "item", token: qToken };
+          }
+          return { type: "req", token: qToken };
         }
-      } catch (err) {
-        errBox.textContent = "Gagal terhubung ke server: " + err.message;
-        errBox.style.display = "block";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Login";
+      } catch (_) {
+        // Bukan URL penuh, lanjut parsing sebagai string/token
       }
+
+      const tokenMatch = text.match(/\b(QR-(?:REQ|ITM)-[A-Za-z0-9_-]+)\b/i);
+      const token = tokenMatch ? tokenMatch[1] : text;
+      const type = token.toUpperCase().startsWith("QR-ITM-") ? "item" : "req";
+      return { type, token };
+    }
+
+    function renderQrResult(data) {
+      const wrap = document.getElementById("qr-result");
+      if (!data || !data.ok) {
+        wrap.style.display = "block";
+        wrap.innerHTML = `
+          <span class="badge badge-req" style="background:#fee2e2; color:#991b1b;">TIDAK DITEMUKAN</span>
+          <div style="font-size:13px;">${escapeHtml((data && data.message) || "Data QR tidak ditemukan.")}</div>
+        `;
+        return;
+      }
+
+      if (data.mode === "request" && data.req) {
+        const rq = data.req;
+        const items = Array.isArray(data.items) ? data.items : [];
+        const rowsHtml = items.length
+          ? items.map((it, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><strong>${escapeHtml(it.nama_bahan || "-")}</strong></td>
+                <td>${escapeHtml(it.kode_produk || "-")}</td>
+                <td>${escapeHtml(it.qty_requested || 1)}</td>
+                <td>${escapeHtml(it.kata_sinyal || "-")}</td>
+                <td>${escapeHtml(it.item_qr_token || "-")}</td>
+              </tr>
+            `).join("")
+          : `<tr><td colspan="6">Tidak ada item pada request ini.</td></tr>`;
+
+        wrap.style.display = "block";
+        wrap.innerHTML = `
+          <span class="badge badge-req">QR REQUEST SDS</span>
+          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${escapeHtml(rq.request_code || "-")} (${escapeHtml(rq.status || "-")})</h4>
+          <table class="meta-table">
+            <tr><td>Pemohon</td><td>${escapeHtml(rq.requester_name || "-")} (${escapeHtml(rq.requester_nik || "-")})</td></tr>
+            <tr><td>Divisi / Dept</td><td>${escapeHtml(rq.nama_divisi || "-")} / ${escapeHtml(rq.nama_departemen || "-")}</td></tr>
+            <tr><td>Area Fasilitas</td><td>${escapeHtml([rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
+            <tr><td>Catatan</td><td>${escapeHtml(rq.catatan || "-")}</td></tr>
+          </table>
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nama Bahan</th>
+                <th>Kode</th>
+                <th>Qty</th>
+                <th>Sinyal</th>
+                <th>Token Item</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+        return;
+      }
+
+      if (data.mode === "item" && data.item) {
+        const it = data.item;
+        wrap.style.display = "block";
+        wrap.innerHTML = `
+          <span class="badge badge-item">QR ITEM REQUEST SDS</span>
+          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${escapeHtml(it.nama_bahan || "-")} (${escapeHtml(it.kode_produk || "-")})</h4>
+          <table class="meta-table">
+            <tr><td>Kode Request</td><td>${escapeHtml(it.request_code || "-")}</td></tr>
+            <tr><td>Token Item</td><td>${escapeHtml(it.item_qr_token || "-")}</td></tr>
+            <tr><td>Qty Diminta</td><td>${escapeHtml(it.qty_requested || 1)}</td></tr>
+            <tr><td>Supplier</td><td>${escapeHtml(it.supplier || "-")}</td></tr>
+            <tr><td>Kata Sinyal</td><td><strong>${escapeHtml(it.kata_sinyal || "-")}</strong></td></tr>
+            <tr><td>Area Fasilitas</td><td>${escapeHtml([it.nama_plant, it.nama_gedung, it.nama_line, it.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
+            <tr><td>Pernyataan Bahaya</td><td>${escapeHtml(it.pernyataan_bahaya || "-")}</td></tr>
+            <tr><td>Penanganan</td><td>${escapeHtml(it.penanganan || "-")}</td></tr>
+            <tr><td>Penyimpanan</td><td>${escapeHtml(it.penyimpanan || "-")}</td></tr>
+            <tr><td>APD Napas / Tangan</td><td>${escapeHtml(it.apd_napas || "-")} / ${escapeHtml(it.apd_tangan || "-")}</td></tr>
+            <tr><td>APD Mata / Kulit</td><td>${escapeHtml(it.apd_mata || "-")} / ${escapeHtml(it.apd_kulit || "-")}</td></tr>
+          </table>
+        `;
+      }
+    }
+
+    async function processScannedRaw(rawText) {
+      const cleanRaw = String(rawText || "").trim();
+      if (!cleanRaw) {
+        showQrMsg("Masukkan atau pindai kode/URL QR terlebih dahulu.", true);
+        return;
+      }
+      document.getElementById("qr-manual-input").value = cleanRaw;
+
+      const parsed = parseQrPayload(cleanRaw);
+      if (!parsed.token) {
+        showQrMsg("Format QR tidak terbaca.", true);
+        return;
+      }
+
+      showQrMsg(`Memuat informasi ${parsed.type === "item" ? "Item Request" : "Request SDS"}...`);
+      const action = parsed.type === "item" ? "scan_item" : "scan_req";
+      const params = parsed.type === "item"
+        ? { item_token: parsed.token, raw_qr: cleanRaw }
+        : { qr_token: parsed.token, raw_qr: cleanRaw };
+
+      const res = await callApi(action, params, "GET");
+      if (!res || !res.ok) {
+        showQrMsg((res && res.message) || "Data QR tidak ditemukan.", true);
+        renderQrResult({ ok: false, message: (res && res.message) || `Token ${parsed.token} tidak ditemukan.` });
+        return;
+      }
+
+      showQrMsg(`Informasi ${res.mode === "item" ? "Item Request" : "Request SDS"} berhasil ditampilkan.`);
+      renderQrResult(res);
+    }
+
+    function lookupQrInput() {
+      const val = document.getElementById("qr-manual-input").value;
+      processScannedRaw(val);
+    }
+
+    function stopCameraScan() {
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
+      }
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+      }
+      const video = document.getElementById("qr-video");
+      if (video) video.srcObject = null;
+      document.getElementById("camera-box").style.display = "none";
+      document.getElementById("btn-start-cam").style.display = "inline-block";
+      document.getElementById("btn-stop-cam").style.display = "none";
+      lastDetectedRaw = "";
+    }
+
+    async function toggleCameraScan() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showQrMsg("Kamera tidak didukung di browser ini. Gunakan tombol 'Pilih Gambar QR' atau tempel token/URL.", true);
+        return;
+      }
+      if (typeof BarcodeDetector === "undefined") {
+        showQrMsg("Scanner kamera otomatis tidak didukung browser ini. Silakan 'Pilih Gambar QR' atau tempel token/URL.", true);
+        return;
+      }
+
+      try {
+        if (!qrDetector) {
+          qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
+        }
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+
+        const video = document.getElementById("qr-video");
+        video.srcObject = camStream;
+        await video.play();
+
+        document.getElementById("camera-box").style.display = "block";
+        document.getElementById("btn-start-cam").style.display = "none";
+        document.getElementById("btn-stop-cam").style.display = "inline-block";
+        document.getElementById("camera-status").textContent = "Arahkan kamera ke QR Request atau QR Item...";
+
+        const tick = async () => {
+          if (!camStream || video.readyState < 2) {
+            scanRafId = requestAnimationFrame(tick);
+            return;
+          }
+          try {
+            const codes = await qrDetector.detect(video);
+            if (codes && codes.length && codes[0].rawValue) {
+              const rawVal = String(codes[0].rawValue).trim();
+              if (rawVal && rawVal !== lastDetectedRaw) {
+                lastDetectedRaw = rawVal;
+                stopCameraScan();
+                await processScannedRaw(rawVal);
+                return;
+              }
+            }
+          } catch (_) {
+            // Abaikan frame yang gagal terdeteksi
+          }
+          scanRafId = requestAnimationFrame(tick);
+        };
+
+        scanRafId = requestAnimationFrame(tick);
+      } catch (err) {
+        stopCameraScan();
+        showQrMsg("Gagal mengakses kamera: " + (err && err.message ? err.message : "Izin kamera ditolak"), true);
+      }
+    }
+
+    async function handleQrImageFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+
+      if (typeof BarcodeDetector === "undefined" || typeof createImageBitmap === "undefined") {
+        showQrMsg("Pembacaan gambar QR otomatis belum didukung browser ini. Silakan tempel URL atau token QR secara manual.", true);
+        return;
+      }
+
+      try {
+        if (!qrDetector) {
+          qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
+        }
+        const bitmap = await createImageBitmap(file);
+        const codes = await qrDetector.detect(bitmap);
+        if (codes && codes.length && codes[0].rawValue) {
+          await processScannedRaw(codes[0].rawValue);
+        } else {
+          showQrMsg("QR tidak terbaca pada gambar tersebut. Coba gambar yang lebih jelas atau tempel token/URL secara manual.", true);
+        }
+      } catch (_) {
+        showQrMsg("Gagal membaca gambar QR. Silakan tempel token atau link QR secara manual.", true);
+      }
+    }
+
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("err-box").style.display = "none";
+      const nik = document.getElementById("nik").value.trim();
+      const password = document.getElementById("password").value;
+
+      const res = await callApi("login", { nik, password }, "POST");
+      if (!res || !res.ok) {
+        showErr((res && res.message) || "Login gagal.");
+        return;
+      }
+      setSession(res.token, res.user);
+      window.location.href = "./index.html";
     });
+
+    window.addEventListener("beforeunload", stopCameraScan);
   </script>
 </body>
 </html>
