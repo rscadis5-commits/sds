@@ -1,7 +1,5 @@
 const APP_CONFIG = {
-  // Ganti dengan URL Web App Google Apps Script Anda
-  API_URL: "https://script.google.com/macros/s/AKfycbx-k-fnZhm2ZSaXvnrSMQvXbxRhcCsdt7llcUqpmFFl8fXGpe1Bg49fXUcVLbz2bgnD/exec",
-  // Opsional: URL logo ADF di repo GitHub / eksternal, atau kosongkan
+  API_URL: "https://script.google.com/macros/s/AKfycbxE7sFwsBmHJgatm6j-7CFqQY5wFeFPxOPIy_AxuYQfSVdLzAcdFLKGQ_bCdGXVQI5i/exec",
   LOGO_URL: "./adf.JPG"
 };
 
@@ -131,4 +129,31 @@ function populateCascade(parentSelect, childSelect, emptyLabel, allChildren, pre
     if (presetVal && String(item.id) === String(presetVal)) opt.selected = true;
     childSelect.appendChild(opt);
   });
+}
+
+function bindFacilityCascade(pEl, gEl, lnEl, lEl, masters, prefix = "-- Pilih ") {
+  const allGdgs = (masters.gedung || []).map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
+  const allLines = (masters.line || []).map((ln) => ({ id: ln.id, label: ln.nama_line, parent_id: ln.gedung_id }));
+  const allLocs = (masters.lokasi || []).map((l) => ({ id: l.id, label: l.nama_lokasi, parent_id: l.line_id }));
+
+  pEl.innerHTML = `<option value="">${prefix}Plant</option>` +
+    (masters.plant || []).map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
+
+  const syncFromPlant = () => {
+    populateCascade(pEl, gEl, `${prefix}Gedung`, allGdgs);
+    populateCascade(gEl, lnEl, `${prefix}Line`, allLines);
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+  const syncFromGedung = () => {
+    populateCascade(gEl, lnEl, `${prefix}Line`, allLines);
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+  const syncFromLine = () => {
+    populateCascade(lnEl, lEl, `${prefix}Lokasi`, allLocs);
+  };
+
+  pEl.onchange = syncFromPlant;
+  gEl.onchange = syncFromGedung;
+  lnEl.onchange = syncFromLine;
+  syncFromPlant();
 }
