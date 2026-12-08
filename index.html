@@ -7,7 +7,21 @@
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
-    .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: #e0f2fe;
+      color: #0369a1;
+      border-bottom: 1px solid #bae6fd;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(3, 105, 161, 0.08);
+    }
     .menu-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0369a1; font-weight: 700; font-size: 16px; }
     .menu-logo { height: 34px; width: auto; max-width: 96px; object-fit: contain; background: #ffffff; border: 1px solid #bae6fd; border-radius: 5px; padding: 2px; }
     .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
