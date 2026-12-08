@@ -1,6 +1,6 @@
 const APP_CONFIG = {
   // Ganti dengan URL Web App Google Apps Script Anda
-  API_URL: "https://script.google.com/macros/s/AKfycbxShnfci7Ix1nmUZLdUuMFYMgp7pX1zegUapicO2yj2Z_hnQGh-LyZELYqiixjHHw0F/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbxwIn_1MG_HLwnkQbXE2hi7rMBqAIkZTnapi1DUPknQ8wOkRfiE-A9m6fONTk1_lkDI/exec",
   // Opsional: URL logo ADF di repo GitHub / eksternal, atau kosongkan
   LOGO_URL: "./adf.JPG"
 };
