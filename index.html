@@ -332,10 +332,9 @@
       if (!firstSheetName) return [];
       const ws = wb.Sheets[firstSheetName];
 
-      const rawGrid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      const rawGrid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
       if (!rawGrid || !rawGrid.length) return [];
 
-      // Gunakan blok utama kolom kiri (0..10) agar tidak terduplikasi dengan salinan kolom kanan pada Form/ESH-13/01
       const colLimit = 11;
       const grid = rawGrid.map((row) =>
         Array.from({ length: colLimit }, (_, idx) => String((row && row[idx]) ?? "").trim())
