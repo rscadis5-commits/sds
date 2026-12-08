@@ -61,8 +61,8 @@
   <main class="container">
     <div id="flash-box" class="flash" style="display:none;"></div>
 
-    <!-- 1. UPLOAD PDF & IMPORT EXCEL -->
-    <div class="card no-print">
+    <!-- 1. UPLOAD PDF & IMPORT EXCEL (KHUSUS ADMIN) -->
+    <div id="card-upload-import" class="card no-print">
       <h3>Upload PDF SDS / Import Excel SDS</h3>
       <div style="margin-bottom:12px;">
         <strong>Upload PDF SDS (Multi File)</strong>
@@ -178,6 +178,12 @@
     function isAdminRole() {
       const u = getActiveUser();
       return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+    }
+
+    function applyRoleVisibility() {
+      const uploadCard = document.getElementById("card-upload-import");
+      if (!uploadCard) return;
+      uploadCard.style.display = isAdminRole() ? "" : "none";
     }
 
     function filterRequestsByUserScope(requests = []) {
@@ -337,6 +343,7 @@
 
     let cascadesInitialized = false;
     async function loadBootstrap(extraParams = {}) {
+      applyRoleVisibility();
       const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data.");
@@ -518,6 +525,10 @@
 
     document.getElementById("form-upload-pdf").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh mengupload PDF SDS.");
+        return;
+      }
       const inputFiles = Array.from(document.getElementById("pdf-files").files || []);
       if (!inputFiles.length) return;
       const encoded = await Promise.all(inputFiles.map(async (f) => ({
@@ -543,6 +554,10 @@
 
     document.getElementById("form-import-excel").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh mengimpor Excel SDS.");
+        return;
+      }
       const inputFiles = Array.from(document.getElementById("imp-files").files || []);
       if (!inputFiles.length) return;
 
@@ -620,6 +635,7 @@
       if (res.ok) loadBootstrap();
     }
 
+    applyRoleVisibility();
     loadBootstrap();
   </script>
 </body>
