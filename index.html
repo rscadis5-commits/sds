@@ -171,6 +171,11 @@
     let RECORDS = [];
     let REQUESTS = [];
 
+    function isAdminRole() {
+      const u = (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
+      return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+    }
+
     function showFlash(msg) {
       const box = document.getElementById("flash-box");
       box.textContent = msg;
@@ -210,6 +215,7 @@
     }
 
     function renderRecords() {
+      const canDelete = isAdminRole();
       document.getElementById("rec-count").textContent = RECORDS.length;
       const tbody = document.getElementById("tbody-records");
       if (!RECORDS.length) {
@@ -223,6 +229,9 @@
         const docLink = r.file_url
           ? `<a href="${escapeHtml(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
           : `<span class="muted">${escapeHtml(r.source_pdf || "-")}</span>`;
+        const delBtn = canDelete
+          ? `<button type="button" class="btn btn-red" onclick="deleteRecord(${r.id})">Hapus</button>`
+          : `<span class="muted">-</span>`;
 
         return `
           <tr>
@@ -235,12 +244,13 @@
             <td>${escapeHtml(orgText)}</td>
             <td>${escapeHtml(facText)}</td>
             <td>${docLink}</td>
-            <td class="no-print"><button type="button" class="btn btn-red" onclick="deleteRecord(${r.id})">Hapus</button></td>
+            <td class="no-print">${delBtn}</td>
           </tr>`;
       }).join("");
     }
 
     function renderRequests() {
+      const canDelete = isAdminRole();
       const wrap = document.getElementById("requests-wrap");
       if (!REQUESTS.length) {
         wrap.innerHTML = `<p class="muted">Belum ada Request SDS.</p>`;
@@ -260,6 +270,10 @@
             </div>
           </div>`).join("");
 
+        const delReqBtn = canDelete
+          ? `<button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>`
+          : "";
+
         return `
           <div class="card" style="background:#f8fcff; margin-bottom:12px;">
             <div class="inline" style="justify-content:space-between;">
@@ -270,7 +284,7 @@
               </div>
               <div class="inline no-print">
                 <a href="${escapeHtml(rq.scan_url)}" target="_blank" class="btn">Scan Request</a>
-                <button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>
+                ${delReqBtn}
               </div>
             </div>
             <div class="qr-grid">
@@ -565,6 +579,10 @@
     });
 
     async function deleteRecord(id) {
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh menghapus data SDS.");
+        return;
+      }
       if (!confirm("Hapus data SDS #" + id + "?")) return;
       const res = await callApi("delete_record", { id }, "POST");
       if (res.message) showFlash(res.message);
@@ -572,6 +590,10 @@
     }
 
     async function deleteRequest(id) {
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh menghapus Request SDS.");
+        return;
+      }
       if (!confirm("Hapus Request SDS #" + id + "?")) return;
       const res = await callApi("delete_request", { id }, "POST");
       if (res.message) showFlash(res.message);
