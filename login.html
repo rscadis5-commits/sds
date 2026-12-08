@@ -175,7 +175,6 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- FORM LOGIN -->
     <div class="box">
       <h2>Login SDS Management</h2>
       <p class="muted">Masuk menggunakan NIK dan password akun Anda.</p>
@@ -191,11 +190,10 @@
           <label for="password">Password</label>
           <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Masukkan password" required />
         </div>
-        <button type="submit" class="btn" style="width:100%;">Login</button>
+        <button type="submit" id="btn-login" class="btn" style="width:100%;">Login</button>
       </form>
     </div>
 
-    <!-- FITUR SCAN QR PUBLIK (TANPA LOGIN) -->
     <div class="box">
       <h3>Scan QR Request / Item (Tanpa Login)</h3>
       <p class="muted">
@@ -241,6 +239,52 @@
     let qrDetector = null;
     let lastDetectedRaw = "";
 
+    function safeEscape(val) {
+      if (typeof escapeHtml === "function") return escapeHtml(val);
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function saveLoginSession(token, user) {
+      if (typeof setSession === "function") {
+        setSession(token, user);
+      }
+      if (token) {
+        localStorage.setItem("sds_token", token);
+        localStorage.setItem("token", token);
+        sessionStorage.setItem("sds_token", token);
+        sessionStorage.setItem("token", token);
+      }
+      if (user) {
+        const rawUser = JSON.stringify(user);
+        localStorage.setItem("sds_user", rawUser);
+        localStorage.setItem("user", rawUser);
+        sessionStorage.setItem("sds_user", rawUser);
+        sessionStorage.setItem("user", rawUser);
+      }
+    }
+
+    async function postLoginApi(nik, password) {
+      if (typeof callApi === "function") {
+        return await callApi("login", { nik, password }, "POST");
+      }
+      const apiUrl = (typeof API_URL !== "undefined" && API_URL) ||
+        (window.APP_CONFIG && window.APP_CONFIG.API_URL) || "";
+      if (!apiUrl) {
+        return { ok: false, message: "URL API belum terkonfigurasi di config.js." };
+      }
+      const resp = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "login", nik, password })
+      });
+      return await resp.json();
+    }
+
     function showErr(msg) {
       const box = document.getElementById("err-box");
       box.textContent = msg;
@@ -275,9 +319,7 @@
           }
           return { type: "req", token: qToken };
         }
-      } catch (_) {
-        // Bukan URL penuh, lanjut parsing sebagai string/token
-      }
+      } catch (_) {}
 
       const tokenMatch = text.match(/\b(QR-(?:REQ|ITM)-[A-Za-z0-9_-]+)\b/i);
       const token = tokenMatch ? tokenMatch[1] : text;
@@ -291,7 +333,7 @@
         wrap.style.display = "block";
         wrap.innerHTML = `
           <span class="badge badge-req" style="background:#fee2e2; color:#991b1b;">TIDAK DITEMUKAN</span>
-          <div style="font-size:13px;">${escapeHtml((data && data.message) || "Data QR tidak ditemukan.")}</div>
+          <div style="font-size:13px;">${safeEscape((data && data.message) || "Data QR tidak ditemukan.")}</div>
         `;
         return;
       }
@@ -303,11 +345,11 @@
           ? items.map((it, i) => `
               <tr>
                 <td>${i + 1}</td>
-                <td><strong>${escapeHtml(it.nama_bahan || "-")}</strong></td>
-                <td>${escapeHtml(it.kode_produk || "-")}</td>
-                <td>${escapeHtml(it.qty_requested || 1)}</td>
-                <td>${escapeHtml(it.kata_sinyal || "-")}</td>
-                <td>${escapeHtml(it.item_qr_token || "-")}</td>
+                <td><strong>${safeEscape(it.nama_bahan || "-")}</strong></td>
+                <td>${safeEscape(it.kode_produk || "-")}</td>
+                <td>${safeEscape(it.qty_requested || 1)}</td>
+                <td>${safeEscape(it.kata_sinyal || "-")}</td>
+                <td>${safeEscape(it.item_qr_token || "-")}</td>
               </tr>
             `).join("")
           : `<tr><td colspan="6">Tidak ada item pada request ini.</td></tr>`;
@@ -315,12 +357,12 @@
         wrap.style.display = "block";
         wrap.innerHTML = `
           <span class="badge badge-req">QR REQUEST SDS</span>
-          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${escapeHtml(rq.request_code || "-")} (${escapeHtml(rq.status || "-")})</h4>
+          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${safeEscape(rq.request_code || "-")} (${safeEscape(rq.status || "-")})</h4>
           <table class="meta-table">
-            <tr><td>Pemohon</td><td>${escapeHtml(rq.requester_name || "-")} (${escapeHtml(rq.requester_nik || "-")})</td></tr>
-            <tr><td>Divisi / Dept</td><td>${escapeHtml(rq.nama_divisi || "-")} / ${escapeHtml(rq.nama_departemen || "-")}</td></tr>
-            <tr><td>Area Fasilitas</td><td>${escapeHtml([rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
-            <tr><td>Catatan</td><td>${escapeHtml(rq.catatan || "-")}</td></tr>
+            <tr><td>Pemohon</td><td>${safeEscape(rq.requester_name || "-")} (${safeEscape(rq.requester_nik || "-")})</td></tr>
+            <tr><td>Divisi / Dept</td><td>${safeEscape(rq.nama_divisi || "-")} / ${safeEscape(rq.nama_departemen || "-")}</td></tr>
+            <tr><td>Area Fasilitas</td><td>${safeEscape([rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
+            <tr><td>Catatan</td><td>${safeEscape(rq.catatan || "-")}</td></tr>
           </table>
           <table class="items-table">
             <thead>
@@ -344,19 +386,19 @@
         wrap.style.display = "block";
         wrap.innerHTML = `
           <span class="badge badge-item">QR ITEM REQUEST SDS</span>
-          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${escapeHtml(it.nama_bahan || "-")} (${escapeHtml(it.kode_produk || "-")})</h4>
+          <h4 style="margin:2px 0 8px; color:#0c4a6e;">${safeEscape(it.nama_bahan || "-")} (${safeEscape(it.kode_produk || "-")})</h4>
           <table class="meta-table">
-            <tr><td>Kode Request</td><td>${escapeHtml(it.request_code || "-")}</td></tr>
-            <tr><td>Token Item</td><td>${escapeHtml(it.item_qr_token || "-")}</td></tr>
-            <tr><td>Qty Diminta</td><td>${escapeHtml(it.qty_requested || 1)}</td></tr>
-            <tr><td>Supplier</td><td>${escapeHtml(it.supplier || "-")}</td></tr>
-            <tr><td>Kata Sinyal</td><td><strong>${escapeHtml(it.kata_sinyal || "-")}</strong></td></tr>
-            <tr><td>Area Fasilitas</td><td>${escapeHtml([it.nama_plant, it.nama_gedung, it.nama_line, it.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
-            <tr><td>Pernyataan Bahaya</td><td>${escapeHtml(it.pernyataan_bahaya || "-")}</td></tr>
-            <tr><td>Penanganan</td><td>${escapeHtml(it.penanganan || "-")}</td></tr>
-            <tr><td>Penyimpanan</td><td>${escapeHtml(it.penyimpanan || "-")}</td></tr>
-            <tr><td>APD Napas / Tangan</td><td>${escapeHtml(it.apd_napas || "-")} / ${escapeHtml(it.apd_tangan || "-")}</td></tr>
-            <tr><td>APD Mata / Kulit</td><td>${escapeHtml(it.apd_mata || "-")} / ${escapeHtml(it.apd_kulit || "-")}</td></tr>
+            <tr><td>Kode Request</td><td>${safeEscape(it.request_code || "-")}</td></tr>
+            <tr><td>Token Item</td><td>${safeEscape(it.item_qr_token || "-")}</td></tr>
+            <tr><td>Qty Diminta</td><td>${safeEscape(it.qty_requested || 1)}</td></tr>
+            <tr><td>Supplier</td><td>${safeEscape(it.supplier || "-")}</td></tr>
+            <tr><td>Kata Sinyal</td><td><strong>${safeEscape(it.kata_sinyal || "-")}</strong></td></tr>
+            <tr><td>Area Fasilitas</td><td>${safeEscape([it.nama_plant, it.nama_gedung, it.nama_line, it.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
+            <tr><td>Pernyataan Bahaya</td><td>${safeEscape(it.pernyataan_bahaya || "-")}</td></tr>
+            <tr><td>Penanganan</td><td>${safeEscape(it.penanganan || "-")}</td></tr>
+            <tr><td>Penyimpanan</td><td>${safeEscape(it.penyimpanan || "-")}</td></tr>
+            <tr><td>APD Napas / Tangan</td><td>${safeEscape(it.apd_napas || "-")} / ${safeEscape(it.apd_tangan || "-")}</td></tr>
+            <tr><td>APD Mata / Kulit</td><td>${safeEscape(it.apd_mata || "-")} / ${safeEscape(it.apd_kulit || "-")}</td></tr>
           </table>
         `;
       }
@@ -394,8 +436,7 @@
     }
 
     function lookupQrInput() {
-      const val = document.getElementById("qr-manual-input").value;
-      processScannedRaw(val);
+      processScannedRaw(document.getElementById("qr-manual-input").value);
     }
 
     function stopCameraScan() {
@@ -426,9 +467,7 @@
       }
 
       try {
-        if (!qrDetector) {
-          qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
-        }
+        if (!qrDetector) qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
         camStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false
@@ -459,9 +498,7 @@
                 return;
               }
             }
-          } catch (_) {
-            // Abaikan frame yang gagal terdeteksi
-          }
+          } catch (_) {}
           scanRafId = requestAnimationFrame(tick);
         };
 
@@ -483,9 +520,7 @@
       }
 
       try {
-        if (!qrDetector) {
-          qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
-        }
+        if (!qrDetector) qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
         const bitmap = await createImageBitmap(file);
         const codes = await qrDetector.detect(bitmap);
         if (codes && codes.length && codes[0].rawValue) {
@@ -500,17 +535,27 @@
 
     document.getElementById("form-login").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const btn = document.getElementById("btn-login");
       document.getElementById("err-box").style.display = "none";
       const nik = document.getElementById("nik").value.trim();
       const password = document.getElementById("password").value;
 
-      const res = await callApi("login", { nik, password }, "POST");
-      if (!res || !res.ok) {
-        showErr((res && res.message) || "Login gagal.");
-        return;
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+      try {
+        const res = await postLoginApi(nik, password);
+        if (!res || !res.ok) {
+          showErr((res && res.message) || "Login gagal.");
+          return;
+        }
+        saveLoginSession(res.token, res.user);
+        window.location.href = "./index.html";
+      } catch (err) {
+        showErr("Terjadi kesalahan saat login: " + (err && err.message ? err.message : String(err)));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Login";
       }
-      setSession(res.token, res.user);
-      window.location.href = "./index.html";
     });
 
     window.addEventListener("beforeunload", stopCameraScan);
