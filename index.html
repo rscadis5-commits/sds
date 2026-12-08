@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Database &amp; Upload SDS</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
     .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -13,440 +12,411 @@
     .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
-    .container { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
-    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-    .btn { display: inline-block; padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
-    .btn-sm { padding: 5px 9px; font-size: 12px; }
     .btn-green { background: #16a34a; }
     .btn-green:hover { background: #15803d; }
     .btn-red { background: #dc2626; }
     .btn-red:hover { background: #b91c1c; }
     .btn-gray { background: #7dd3fc; color: #0c4a6e; }
-    .muted { color: #0284c7; font-size: 13px; }
+    .btn-gray:hover { background: #38bdf8; color: #ffffff; }
+    .muted { color: #0284c7; font-size: 12px; }
     .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"], input[type="number"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
+    select, input[type="text"], input[type="number"], input[type="file"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
     .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
-    .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
-    .tab-btn { padding: 8px 14px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    .tab-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .req-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; margin-top: 14px; background: #f8fafc; }
-    .req-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 10px; }
-    .qr-box { display: inline-flex; flex-direction: column; align-items: center; background: #ffffff; border: 2px solid #0f172a; border-radius: 8px; padding: 12px; }
-    .qr-box-sm { display: inline-flex; flex-direction: column; align-items: center; background: #ffffff; border: 1px solid #94a3b8; border-radius: 6px; padding: 10px; }
-    .qr-caption { font-size: 11px; font-family: monospace; font-weight: 700; color: #0f172a; margin-top: 6px; max-width: 170px; word-break: break-all; text-align: center; }
-    .qr-sub { font-size: 11px; color: #475569; margin-top: 2px; max-width: 170px; text-align: center; }
-    #print-label-stage { display: none; }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+    .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
+    .qr-card img { width: 140px; height: 140px; object-fit: contain; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
+    .qr-meta { font-size: 11px; color: #0c4a6e; margin-top: 6px; line-height: 1.4; word-break: break-all; }
     @media print {
-      body > *:not(#print-label-stage) { display: none !important; }
-      body.printing-label #print-label-stage { display: block !important; padding: 12px; }
-      .print-label-sheet { border: 2px solid #0f172a; border-radius: 8px; padding: 14px; width: 250px; background: #fff; }
-      .print-label-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
-      .print-label-meta { font-size: 11px; color: #334155; margin-bottom: 8px; }
-      .print-label-code { font-family: monospace; font-size: 11px; font-weight: 700; margin-top: 6px; text-align: center; }
+      .topbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: 0; padding: 0; }
     }
   </style>
 </head>
 <body>
   <div id="topbar-mount"></div>
+
   <main class="container">
     <div id="flash-box" class="flash" style="display:none;"></div>
 
-    <div class="card">
-      <div class="tab-bar">
-        <button type="button" class="tab-btn active" data-tab="pdf" onclick="switchTab('pdf')">1. Upload SDS (PDF)</button>
-        <button type="button" class="tab-btn" data-tab="import" onclick="switchTab('import')">2. Import Existing SDS (Excel)</button>
-        <button type="button" class="tab-btn" data-tab="request" onclick="switchTab('request')" id="tab-req-btn">3. Request SDS &amp; QR (0)</button>
-      </div>
-
-      <div id="panel-pdf" class="tab-panel active">
-        <h3>Upload SDS Baru (PDF)</h3>
-        <form id="pdf-form" class="inline">
-          <select id="pdf-div"></select>
-          <select id="pdf-dep"></select>
+    <!-- 1. UPLOAD PDF & IMPORT EXCEL -->
+    <div class="card no-print">
+      <h3>Upload PDF SDS / Import Excel SDS</h3>
+      <div style="margin-bottom:12px;">
+        <strong>Upload PDF SDS (Multi File)</strong>
+        <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
+          <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
+          <select id="pdf-divisi"></select>
+          <select id="pdf-departemen"></select>
           <select id="pdf-plant"></select>
           <select id="pdf-gedung"></select>
+          <select id="pdf-line"></select>
           <select id="pdf-lokasi"></select>
-          <input type="file" id="pdf-files" accept=".pdf" multiple required />
-          <button type="submit" class="btn">Simpan ke Database</button>
+          <button type="submit" class="btn btn-green">Upload PDF</button>
         </form>
       </div>
 
-      <div id="panel-import" class="tab-panel">
-        <h3>Import Existing SDS (Excel)</h3>
-        <form id="excel-form" class="inline">
-          <select id="imp-div"></select>
-          <select id="imp-dep"></select>
+      <hr style="border:0; border-top:1px solid #e0f2fe; margin:12px 0;" />
+
+      <div>
+        <strong>Import Data SDS dari Excel (.xlsx / .xlsm / .xls / .csv)</strong>
+        <form id="form-import-excel" class="inline" style="margin-top:6px;">
+          <input type="file" id="imp-files" accept=".xlsx,.xlsm,.xls,.csv" multiple required />
+          <select id="imp-divisi"></select>
+          <select id="imp-departemen"></select>
           <select id="imp-plant"></select>
           <select id="imp-gedung"></select>
+          <select id="imp-line"></select>
           <select id="imp-lokasi"></select>
-          <input type="file" id="excel-files" accept=".xlsx,.xlsm,.xls,.csv" multiple required />
-          <button type="submit" class="btn btn-green">Import &amp; Simpan Excel</button>
+          <button type="submit" class="btn">Import Excel</button>
         </form>
-      </div>
-
-      <div id="panel-request" class="tab-panel">
-        <h3>Buat Request SDS</h3>
-        <form id="req-form">
-          <div class="inline" style="margin-bottom:12px;">
-            <select id="req-div"></select>
-            <select id="req-dep"></select>
-            <select id="req-plant"></select>
-            <select id="req-gedung"></select>
-            <select id="req-lokasi"></select>
-            <input type="text" id="req-catatan" placeholder="Catatan request (opsional)" />
-            <button type="submit" class="btn btn-green">Submit Request &amp; Generate QR</button>
-          </div>
-          <div style="max-height:260px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:6px;">
-            <table>
-              <thead>
-                <tr>
-                  <th style="width:40px;"><input type="checkbox" id="chk-all" /></th>
-                  <th>Nama Bahan</th>
-                  <th>Kode Produk</th>
-                  <th>Plant / Gedung / Lokasi</th>
-                  <th style="width:90px;">Qty</th>
-                </tr>
-              </thead>
-              <tbody id="req-items-tbody"></tbody>
-            </table>
-          </div>
-        </form>
-
-        <h3 style="margin-top:20px;">Daftar Request SDS &amp; QR Code</h3>
-        <div id="requests-list"></div>
       </div>
     </div>
 
+    <!-- 2. FILTER & DATA SDS -->
     <div class="card">
-      <h3 id="db-title">Master Database (0)</h3>
-      <form id="filter-form" class="inline" style="margin-bottom:12px;">
-        <input type="text" id="f-q" placeholder="Cari nama, kode, supplier, lokasi..." />
-        <select id="f-div"></select>
-        <select id="f-dep"></select>
-        <select id="f-plant"></select>
-        <select id="f-gedung"></select>
-        <select id="f-lokasi"></select>
-        <select id="f-signal">
-          <option value="">Semua Kata Sinyal</option>
-          <option value="Berbahaya">Berbahaya</option>
-          <option value="Peringatan">Peringatan</option>
-          <option value="-">-</option>
-        </select>
-        <button type="submit" class="btn">Filter</button>
-        <button type="button" class="btn btn-gray" id="btn-reset-filter">Reset</button>
-      </form>
+      <div class="inline no-print" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 style="margin:0;">Daftar Data SDS (<span id="rec-count">0</span>)</h3>
+        <form id="form-filter-sds" class="inline">
+          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier / lokasi..." style="width:210px;" />
+          <select id="f-signal">
+            <option value="">Semua Kata Sinyal</option>
+            <option value="Danger">Danger / Berbahaya</option>
+            <option value="Warning">Warning / Awas</option>
+            <option value="-">Kosong (-)</option>
+          </select>
+          <select id="f-divisi"></select>
+          <select id="f-departemen"></select>
+          <select id="f-plant"></select>
+          <select id="f-gedung"></select>
+          <select id="f-line"></select>
+          <select id="f-lokasi"></select>
+          <button type="submit" class="btn">Filter</button>
+          <button type="button" class="btn btn-gray" onclick="resetSdsFilter()">Reset</button>
+        </form>
+      </div>
+
       <table>
         <thead>
           <tr>
+            <th class="no-print" style="width:40px;"><input type="checkbox" id="chk-all" onclick="toggleAllChecks(this)" /></th>
             <th>ID</th>
             <th>Nama Bahan</th>
-            <th>Divisi / Departemen</th>
-            <th>Plant / Gedung / Lokasi</th>
-            <th>Kode</th>
+            <th>Kode Produk</th>
             <th>Supplier</th>
-            <th>Aksi</th>
+            <th>Kata Sinyal</th>
+            <th>Divisi / Dept</th>
+            <th>Plant / Gedung / Line / Lokasi</th>
+            <th>Dokumen</th>
+            <th class="no-print">Aksi</th>
           </tr>
         </thead>
-        <tbody id="records-tbody"></tbody>
+        <tbody id="tbody-records"></tbody>
       </table>
+    </div>
+
+    <!-- 3. BUAT REQUEST SDS & QR CODE -->
+    <div class="card no-print">
+      <h3>Buat Request SDS (Dari Item SDS Terpilih)</h3>
+      <form id="form-create-req" class="inline">
+        <select id="req-divisi"></select>
+        <select id="req-departemen"></select>
+        <select id="req-plant"></select>
+        <select id="req-gedung"></select>
+        <select id="req-line"></select>
+        <select id="req-lokasi"></select>
+        <input type="text" id="req-catatan" placeholder="Catatan permintaan..." style="width:220px;" />
+        <button type="submit" class="btn btn-green">Submit Request SDS</button>
+      </form>
+    </div>
+
+    <!-- 4. DAFTAR REQUEST SDS & QR -->
+    <div class="card">
+      <div class="inline" style="justify-content:space-between;">
+        <h3 style="margin:0;">Daftar Request SDS &amp; QR Code</h3>
+        <button type="button" class="btn btn-gray no-print" onclick="window.print()">Print QR / Halaman</button>
+      </div>
+      <div id="requests-wrap" style="margin-top:10px;"></div>
     </div>
   </main>
 
-  <div id="print-label-stage">
-    <div class="print-label-sheet">
-      <div class="print-label-title" id="lbl-title"></div>
-      <div class="print-label-meta" id="lbl-meta"></div>
-      <div id="lbl-qr"></div>
-      <div class="print-label-code" id="lbl-code"></div>
-    </div>
-  </div>
-
   <script src="./config.js"></script>
   <script>
-    requireAuthOrRedirect();
+    const curUser = requireAuthOrRedirect();
     document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
 
-    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], lokasi: [] };
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
+    let RECORDS = [];
+    let REQUESTS = [];
 
     function showFlash(msg) {
-      const el = document.getElementById("flash-box");
-      el.textContent = msg;
-      el.style.display = "block";
+      const box = document.getElementById("flash-box");
+      box.textContent = msg;
+      box.style.display = "block";
     }
 
-    function switchTab(name) {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-      ["pdf", "import", "request"].forEach((t) => document.getElementById("panel-" + t).classList.toggle("active", t === name));
-      if (name === "request") setTimeout(renderQRs, 30);
+    function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
+      const allDeps = (masters.departemen || []).map((dep) => ({ id: dep.id, label: dep.nama_departemen, parent_id: dep.divisi_id }));
+      dEl.innerHTML = `<option value="">${prefix}Divisi</option>` +
+        (masters.divisi || []).map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
+      dEl.onchange = () => populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
+      populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
     }
 
-    function fillBaseSelects() {
-      const pairs = [
-        ["pdf-div", "pdf-dep", "pdf-plant", "pdf-gedung", "pdf-lokasi", "-- Pilih "],
-        ["imp-div", "imp-dep", "imp-plant", "imp-gedung", "imp-lokasi", "-- Pilih "],
-        ["req-div", "req-dep", "req-plant", "req-gedung", "req-lokasi", "-- Pilih "],
-        ["f-div", "f-dep", "f-plant", "f-gedung", "f-lokasi", "Semua "]
+    function setupAllCascades(masters) {
+      const sets = [
+        ["pdf-divisi", "pdf-departemen", "pdf-plant", "pdf-gedung", "pdf-line", "pdf-lokasi", "-- Pilih "],
+        ["imp-divisi", "imp-departemen", "imp-plant", "imp-gedung", "imp-line", "imp-lokasi", "-- Pilih "],
+        ["req-divisi", "req-departemen", "req-plant", "req-gedung", "req-line", "req-lokasi", "-- Pilih "],
+        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "]
       ];
-      pairs.forEach(([dId, depId, pId, gId, lId, prefix]) => {
-        const dEl = document.getElementById(dId);
-        const depEl = document.getElementById(depId);
-        const pEl = document.getElementById(pId);
-        const gEl = document.getElementById(gId);
-        const lEl = document.getElementById(lId);
-
-        dEl.innerHTML = `<option value="">${prefix}Divisi --</option>`.replace(" --", "");
-        MASTERS.divisi.forEach((d) => dEl.innerHTML += `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`);
-
-        pEl.innerHTML = `<option value="">${prefix}Plant --</option>`.replace(" --", "");
-        MASTERS.plant.forEach((p) => pEl.innerHTML += `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`);
-
-        const allDeps = MASTERS.departemen.map((x) => ({ id: x.id, label: x.nama_departemen, parent_id: x.divisi_id }));
-        const allGdgs = MASTERS.gedung.map((x) => ({ id: x.id, label: x.nama_gedung, parent_id: x.plant_id }));
-        const allLocs = MASTERS.lokasi.map((x) => ({ id: x.id, label: x.nama_lokasi, parent_id: x.gedung_id }));
-
-        const syncDep = () => populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-        const syncGdg = () => {
-          populateCascade(pEl, gEl, `${prefix}Gedung`, allGdgs);
-          populateCascade(gEl, lEl, `${prefix}Lokasi`, allLocs);
-        };
-        const syncLoc = () => populateCascade(gEl, lEl, `${prefix}Lokasi`, allLocs);
-
-        dEl.onchange = syncDep;
-        pEl.onchange = syncGdg;
-        gEl.onchange = syncLoc;
-        syncDep();
-        syncGdg();
+      sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
+        bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
+        bindFacilityCascade(
+          document.getElementById(pId),
+          document.getElementById(gId),
+          document.getElementById(lnId),
+          document.getElementById(lId),
+          masters,
+          pfx
+        );
       });
     }
 
-    function readFilesAsBase64(fileList) {
-      const arr = Array.from(fileList || []);
-      return Promise.all(arr.map((file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve({ filename: file.name, mime: file.type, base64: reader.result });
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      })));
+    function qrImageUrl(payloadText) {
+      return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
     }
 
-    async function loadAll(filterParams = {}) {
-      const res = await callApi("bootstrap", filterParams, "GET");
-      if (!res.ok) return;
-      MASTERS = res.masters || MASTERS;
-      fillBaseSelects();
+    function renderRecords() {
+      document.getElementById("rec-count").textContent = RECORDS.length;
+      const tbody = document.getElementById("tbody-records");
+      if (!RECORDS.length) {
+        tbody.innerHTML = `<tr><td colspan="10">Tidak ada data SDS yang cocok.</td></tr>`;
+        return;
+      }
 
-      document.getElementById("tab-req-btn").textContent = `3. Request SDS & QR (${(res.sds_requests || []).length})`;
-      document.getElementById("db-title").textContent = `Master Database (${(res.records || []).length})`;
+      tbody.innerHTML = RECORDS.map((r) => {
+        const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
+        const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
+        const docLink = r.file_url
+          ? `<a href="${escapeHtml(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
+          : `<span class="muted">${escapeHtml(r.source_pdf || "-")}</span>`;
 
-      // Request selectable items
-      const reqTbody = document.getElementById("req-items-tbody");
-      reqTbody.innerHTML = (res.all_records || []).length
-        ? res.all_records.map((it) => `
+        return `
           <tr>
-            <td><input type="checkbox" class="req-cb" value="${it.id}" /></td>
-            <td><strong>${escapeHtml(it.nama_bahan)}</strong></td>
-            <td>${escapeHtml(it.kode_produk)}</td>
-            <td>${escapeHtml(it.nama_plant || "-")} / ${escapeHtml(it.nama_gedung || "-")} / ${escapeHtml(it.nama_lokasi || "-")}</td>
-            <td><input type="number" min="1" value="1" id="qty-${it.id}" style="width:65px;" /></td>
-          </tr>`).join("")
-        : `<tr><td colspan="5">Belum ada data SDS di database.</td></tr>`;
+            <td class="no-print"><input type="checkbox" class="chk-rec" value="${r.id}" /></td>
+            <td>${r.id}</td>
+            <td><strong>${escapeHtml(r.nama_bahan || "-")}</strong></td>
+            <td>${escapeHtml(r.kode_produk || "-")}</td>
+            <td>${escapeHtml(r.supplier || "-")}</td>
+            <td>${escapeHtml(r.kata_sinyal || "-")}</td>
+            <td>${escapeHtml(orgText)}</td>
+            <td>${escapeHtml(facText)}</td>
+            <td>${docLink}</td>
+            <td class="no-print"><button type="button" class="btn btn-red" onclick="deleteRecord(${r.id})">Hapus</button></td>
+          </tr>`;
+      }).join("");
+    }
 
-      // Requests list
-      const reqListEl = document.getElementById("requests-list");
-      reqListEl.innerHTML = (res.sds_requests || []).length
-        ? res.sds_requests.map((rq) => `
-          <div class="req-card">
-            <div class="req-header">
+    function renderRequests() {
+      const wrap = document.getElementById("requests-wrap");
+      if (!REQUESTS.length) {
+        wrap.innerHTML = `<p class="muted">Belum ada Request SDS.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = REQUESTS.map((rq) => {
+        const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
+        const itemsHtml = (rq.req_items || []).map((it) => `
+          <div class="qr-card">
+            <img src="${qrImageUrl(it.qr_payload)}" alt="QR Item ${escapeHtml(it.item_qr_token)}" />
+            <div class="qr-meta">
+              <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
+              Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
+              Token: ${escapeHtml(it.item_qr_token)}<br/>
+              <a href="${escapeHtml(it.scan_url)}" target="_blank">Buka Scan Item</a>
+            </div>
+          </div>`).join("");
+
+        return `
+          <div class="card" style="background:#f8fcff; margin-bottom:12px;">
+            <div class="inline" style="justify-content:space-between;">
               <div>
-                <div><strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong></div>
-                <div class="muted">
-                  Pemohon: ${escapeHtml(rq.requester_name || "-")} (${escapeHtml(rq.requester_nik || "-")}) |
-                  Divisi/Dept: ${escapeHtml(rq.nama_divisi || "-")} / ${escapeHtml(rq.nama_departemen || "-")} |
-                  Lokasi: ${escapeHtml(rq.nama_plant || "-")} &rarr; ${escapeHtml(rq.nama_gedung || "-")} &rarr; ${escapeHtml(rq.nama_lokasi || "-")}
-                </div>
-                <div style="margin-top:8px;" class="inline">
-                  <a href="${escapeHtml(rq.scan_url)}" target="_blank" class="btn btn-sm">Buka Link Scan</a>
-                  <button type="button" class="btn btn-green btn-sm"
-                    data-qr="${escapeHtml(rq.qr_payload)}"
-                    data-title="QR REQUEST: ${escapeHtml(rq.request_code)}"
-                    data-meta="Lokasi: ${escapeHtml(rq.nama_plant || "-")} -> ${escapeHtml(rq.nama_gedung || "-")} -> ${escapeHtml(rq.nama_lokasi || "-")}"
-                    data-code="${escapeHtml(rq.qr_token)}"
-                    onclick="printLabel(this)">Cetak QR Request</button>
-                  <button type="button" class="btn btn-red btn-sm" onclick="deleteReq(${rq.id})">Hapus Request</button>
-                </div>
+                <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
+                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Area: ${escapeHtml(facText)}</span><br/>
+                <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
               </div>
-              <div class="qr-box">
-                <div class="qr-target" data-qr="${escapeHtml(rq.qr_payload)}" data-size="140"></div>
-                <div class="qr-caption">QR REQUEST: ${escapeHtml(rq.request_code)}</div>
+              <div class="inline no-print">
+                <a href="${escapeHtml(rq.scan_url)}" target="_blank" class="btn">Scan Request</a>
+                <button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>
               </div>
             </div>
-            <table>
-              <thead><tr><th>Item SDS</th><th>Kode</th><th>Qty</th><th>Token Item</th><th>QR Item</th></tr></thead>
-              <tbody>
-                ${(rq.req_items || []).map((it) => `
-                  <tr>
-                    <td><strong>${escapeHtml(it.nama_bahan)}</strong></td>
-                    <td>${escapeHtml(it.kode_produk)}</td>
-                    <td>${escapeHtml(it.qty_requested)}</td>
-                    <td><code>${escapeHtml(it.item_qr_token)}</code><br><a href="${escapeHtml(it.scan_url)}" target="_blank" style="font-size:12px;">Lihat Hasil Scan</a></td>
-                    <td>
-                      <div class="qr-box-sm">
-                        <div class="qr-target" data-qr="${escapeHtml(it.qr_payload)}" data-size="110"></div>
-                        <div class="qr-caption">${escapeHtml(it.item_qr_token)}</div>
-                        <div class="qr-sub">${escapeHtml(it.nama_bahan)} (Qty: ${escapeHtml(it.qty_requested)})</div>
-                        <button type="button" class="btn btn-green btn-sm" style="margin-top:6px;"
-                          data-qr="${escapeHtml(it.qr_payload)}"
-                          data-title="${escapeHtml(it.nama_bahan)}"
-                          data-meta="Req: ${escapeHtml(rq.request_code)} | Qty: ${escapeHtml(it.qty_requested)}"
-                          data-code="${escapeHtml(it.item_qr_token)}"
-                          onclick="printLabel(this)">Cetak QR Item</button>
-                      </div>
-                    </td>
-                  </tr>`).join("")}
-              </tbody>
-            </table>
-          </div>`).join("")
-        : `<p class="muted">Belum ada Request SDS yang dibuat.</p>`;
-
-      // Records table
-      const recTbody = document.getElementById("records-tbody");
-      recTbody.innerHTML = (res.records || []).length
-        ? res.records.map((r) => `
-          <tr>
-            <td>${r.id}</td>
-            <td><strong>${escapeHtml(r.nama_bahan)}</strong><br><span class="muted">${escapeHtml(r.source_pdf || "")}</span></td>
-            <td>${escapeHtml(r.nama_divisi || "-")}<br><span class="muted">${escapeHtml(r.nama_departemen || "-")}</span></td>
-            <td>${escapeHtml(r.nama_plant || "-")}<br><span class="muted">${escapeHtml(r.nama_gedung || "-")} &rarr; ${escapeHtml(r.nama_lokasi || "-")}</span></td>
-            <td>${escapeHtml(r.kode_produk)}</td>
-            <td>${escapeHtml(r.supplier)}</td>
-            <td>
-              ${r.file_url ? `<a href="${escapeHtml(r.file_url)}" target="_blank" class="btn btn-gray btn-sm">Drive File</a>` : ""}
-              <button type="button" class="btn btn-red btn-sm" onclick="deleteRec(${r.id})">Hapus</button>
-            </td>
-          </tr>`).join("")
-        : `<tr><td colspan="7">Belum ada data.</td></tr>`;
-
-      renderQRs();
+            <div class="qr-grid">
+              <div class="qr-card">
+                <img src="${qrImageUrl(rq.qr_payload)}" alt="QR Request ${escapeHtml(rq.request_code)}" />
+                <div class="qr-meta">
+                  <strong>QR REQUEST</strong><br/>
+                  ${escapeHtml(rq.request_code)}<br/>
+                  Token: ${escapeHtml(rq.qr_token)}
+                </div>
+              </div>
+              ${itemsHtml}
+            </div>
+          </div>`;
+      }).join("");
     }
 
-    function renderQRs() {
-      document.querySelectorAll(".qr-target").forEach((el) => {
-        const raw = el.dataset.qr || "";
-        const sz = parseInt(el.dataset.size || "128", 10);
-        el.innerHTML = "";
-        if (raw && typeof QRCode !== "undefined") {
-          new QRCode(el, { text: raw, width: sz, height: sz, correctLevel: QRCode.CorrectLevel.L });
-        }
-      });
-    }
-
-    function printLabel(btn) {
-      document.getElementById("lbl-title").textContent = btn.dataset.title || "";
-      document.getElementById("lbl-meta").textContent = btn.dataset.meta || "";
-      document.getElementById("lbl-code").textContent = btn.dataset.code || "";
-      const qrBox = document.getElementById("lbl-qr");
-      qrBox.innerHTML = "";
-      new QRCode(qrBox, { text: btn.dataset.qr || "", width: 180, height: 180, correctLevel: QRCode.CorrectLevel.L });
-      document.body.classList.add("printing-label");
-      window.print();
-      setTimeout(() => document.body.classList.remove("printing-label"), 300);
-    }
-
-    async function deleteRec(id) {
-      if (!confirm("Hapus data ini?")) return;
-      const res = await callApi("delete_record", { id }, "POST");
-      showFlash(res.message || "Selesai");
-      loadAll();
-    }
-
-    async function deleteReq(id) {
-      if (!confirm("Hapus request ini?")) return;
-      const res = await callApi("delete_request", { id }, "POST");
-      showFlash(res.message || "Selesai");
-      loadAll();
-    }
-
-    document.getElementById("chk-all").addEventListener("change", (e) => {
-      document.querySelectorAll(".req-cb").forEach((cb) => cb.checked = e.target.checked);
-    });
-
-    document.getElementById("pdf-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const files = await readFilesAsBase64(document.getElementById("pdf-files").files);
-      const res = await callApi("upload_pdf", {
-        divisi_id: document.getElementById("pdf-div").value,
-        departemen_id: document.getElementById("pdf-dep").value,
-        plant_id: document.getElementById("pdf-plant").value,
-        gedung_id: document.getElementById("pdf-gedung").value,
-        lokasi_id: document.getElementById("pdf-lokasi").value,
-        files
-      }, "POST");
-      showFlash(res.message || "Selesai");
-      e.target.reset();
-      loadAll();
-    });
-
-    document.getElementById("excel-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const files = await readFilesAsBase64(document.getElementById("excel-files").files);
-      const res = await callApi("import_excel", {
-        divisi_id: document.getElementById("imp-div").value,
-        departemen_id: document.getElementById("imp-dep").value,
-        plant_id: document.getElementById("imp-plant").value,
-        gedung_id: document.getElementById("imp-gedung").value,
-        lokasi_id: document.getElementById("imp-lokasi").value,
-        files
-      }, "POST");
-      showFlash(res.message || "Selesai");
-      e.target.reset();
-      loadAll();
-    });
-
-    document.getElementById("req-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const selected = Array.from(document.querySelectorAll(".req-cb:checked")).map((cb) => ({
-        record_id: cb.value,
-        qty: document.getElementById("qty-" + cb.value)?.value || 1
-      }));
-      const res = await callApi("create_request", {
-        divisi_id: document.getElementById("req-div").value,
-        departemen_id: document.getElementById("req-dep").value,
-        plant_id: document.getElementById("req-plant").value,
-        gedung_id: document.getElementById("req-gedung").value,
-        lokasi_id: document.getElementById("req-lokasi").value,
-        catatan: document.getElementById("req-catatan").value,
-        items: selected
-      }, "POST");
-      showFlash(res.message || "Selesai");
-      loadAll();
-      switchTab("request");
-    });
-
-    document.getElementById("filter-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      loadAll({
-        q: document.getElementById("f-q").value,
-        divisi_id: document.getElementById("f-div").value,
-        departemen_id: document.getElementById("f-dep").value,
+    function getCurrentFilters() {
+      return {
+        q: document.getElementById("f-q").value.trim(),
+        signal: document.getElementById("f-signal").value,
+        divisi_id: document.getElementById("f-divisi").value,
+        departemen_id: document.getElementById("f-departemen").value,
         plant_id: document.getElementById("f-plant").value,
         gedung_id: document.getElementById("f-gedung").value,
-        lokasi_id: document.getElementById("f-lokasi").value,
-        signal: document.getElementById("f-signal").value
+        line_id: document.getElementById("f-line").value,
+        lokasi_id: document.getElementById("f-lokasi").value
+      };
+    }
+
+    let cascadesInitialized = false;
+    async function loadBootstrap(extraParams = {}) {
+      const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
+      if (!res.ok) {
+        showFlash(res.message || "Gagal memuat data.");
+        return;
+      }
+      MASTERS = res.masters || MASTERS;
+      RECORDS = res.records || [];
+      REQUESTS = res.sds_requests || [];
+      if (!cascadesInitialized) {
+        setupAllCascades(MASTERS);
+        cascadesInitialized = true;
+      }
+      renderRecords();
+      renderRequests();
+    }
+
+    function toggleAllChecks(masterChk) {
+      document.querySelectorAll(".chk-rec").forEach((c) => { c.checked = masterChk.checked; });
+    }
+
+    function resetSdsFilter() {
+      document.getElementById("form-filter-sds").reset();
+      setupAllCascades(MASTERS);
+      loadBootstrap();
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
+    }
+
+    document.getElementById("form-upload-pdf").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inputFiles = Array.from(document.getElementById("pdf-files").files || []);
+      if (!inputFiles.length) return;
+      const encoded = await Promise.all(inputFiles.map(async (f) => ({
+        filename: f.name,
+        mime: f.type || "application/pdf",
+        base64: await fileToBase64(f)
+      })));
+      const res = await callApi("upload_pdf", {
+        files: encoded,
+        divisi_id: document.getElementById("pdf-divisi").value,
+        departemen_id: document.getElementById("pdf-departemen").value,
+        plant_id: document.getElementById("pdf-plant").value,
+        gedung_id: document.getElementById("pdf-gedung").value,
+        line_id: document.getElementById("pdf-line").value,
+        lokasi_id: document.getElementById("pdf-lokasi").value
+      }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
+        e.target.reset();
+        loadBootstrap();
+      }
     });
 
-    document.getElementById("btn-reset-filter").addEventListener("click", () => {
-      document.getElementById("filter-form").reset();
-      loadAll();
+    document.getElementById("form-import-excel").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inputFiles = Array.from(document.getElementById("imp-files").files || []);
+      if (!inputFiles.length) return;
+      const encoded = await Promise.all(inputFiles.map(async (f) => ({
+        filename: f.name,
+        mime: f.type || "application/octet-stream",
+        base64: await fileToBase64(f)
+      })));
+      const res = await callApi("import_excel", {
+        files: encoded,
+        divisi_id: document.getElementById("imp-divisi").value,
+        departemen_id: document.getElementById("imp-departemen").value,
+        plant_id: document.getElementById("imp-plant").value,
+        gedung_id: document.getElementById("imp-gedung").value,
+        line_id: document.getElementById("imp-line").value,
+        lokasi_id: document.getElementById("imp-lokasi").value
+      }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
+        e.target.reset();
+        loadBootstrap();
+      }
     });
 
-    loadAll();
+    document.getElementById("form-filter-sds").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadBootstrap();
+    });
+
+    document.getElementById("form-create-req").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const selectedIds = Array.from(document.querySelectorAll(".chk-rec:checked")).map((c) => c.value);
+      if (!selectedIds.length) {
+        showFlash("Centang minimal satu item SDS pada tabel di atas.");
+        return;
+      }
+      const res = await callApi("create_request", {
+        items: selectedIds.map((id) => ({ record_id: id, qty: 1 })),
+        divisi_id: document.getElementById("req-divisi").value,
+        departemen_id: document.getElementById("req-departemen").value,
+        plant_id: document.getElementById("req-plant").value,
+        gedung_id: document.getElementById("req-gedung").value,
+        line_id: document.getElementById("req-line").value,
+        lokasi_id: document.getElementById("req-lokasi").value,
+        catatan: document.getElementById("req-catatan").value
+      }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
+        document.getElementById("req-catatan").value = "";
+        loadBootstrap();
+      }
+    });
+
+    async function deleteRecord(id) {
+      if (!confirm("Hapus data SDS #" + id + "?")) return;
+      const res = await callApi("delete_record", { id }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) loadBootstrap();
+    }
+
+    async function deleteRequest(id) {
+      if (!confirm("Hapus Request SDS #" + id + "?")) return;
+      const res = await callApi("delete_request", { id }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) loadBootstrap();
+    }
+
+    loadBootstrap();
   </script>
 </body>
 </html>
