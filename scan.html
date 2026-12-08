@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hasil Scan QR SDS</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    h2 { margin-top: 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; width: 32%; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="scan-content">Memuat data QR...</div>
+  <script src="./config.js"></script>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(window.location.search);
+      const type = qs.get("type") || "req";
+      const token = qs.get("token") || "";
+      const action = type === "item" ? "scan_item" : "scan_req";
+      const res = await callApi(action, { qr_token: token, item_token: token }, "GET");
+      const box = document.getElementById("scan-content");
+
+      if (!res.ok) {
+        box.innerHTML = `<h2>QR Code Tidak Ditemukan</h2><p>Token <code>${escapeHtml(token)}</code> tidak terdaftar.</p>`;
+        return;
+      }
+
+      if (res.mode === "request") {
+        const r = res.req;
+        box.innerHTML = `
+          <span class="badge">QR REQUEST SDS</span>
+          <h2 style="margin-top:8px;">${escapeHtml(r.request_code)}</h2>
+          <table>
+            <tr><th>Status</th><td><strong>${escapeHtml(r.status)}</strong></td></tr>
+            <tr><th>Pemohon</th><td>${escapeHtml(r.requester_name)} (${escapeHtml(r.requester_nik)})</td></tr>
+            <tr><th>Divisi / Departemen</th><td>${escapeHtml(r.nama_divisi)} / ${escapeHtml(r.nama_departemen)}</td></tr>
+            <tr><th>Plant / Gedung / Lokasi</th><td>${escapeHtml(r.nama_plant)} &rarr; ${escapeHtml(r.nama_gedung)} &rarr; ${escapeHtml(r.nama_lokasi)}</td></tr>
+            <tr><th>Catatan</th><td>${escapeHtml(r.catatan)}</td></tr>
+          </table>
+          <h3 style="margin-top:18px;">Daftar Item SDS (${(res.items || []).length})</h3>
+          <table>
+            <thead><tr><th>Nama Bahan</th><th>Kode Produk</th><th>Qty</th><th>Kata Sinyal</th><th>Token Item</th></tr></thead>
+            <tbody>
+              ${(res.items || []).map((it) => `
+                <tr>
+                  <td><strong>${escapeHtml(it.nama_bahan)}</strong></td>
+                  <td>${escapeHtml(it.kode_produk)}</td>
+                  <td>${escapeHtml(it.qty_requested)}</td>
+                  <td>${escapeHtml(it.kata_sinyal)}</td>
+                  <td><code>${escapeHtml(it.item_qr_token)}</code></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>`;
+      } else {
+        const it = res.item;
+        box.innerHTML = `
+          <span class="badge">QR ITEM SDS</span>
+          <h2 style="margin-top:8px;">${escapeHtml(it.nama_bahan)}</h2>
+          <table>
+            <tr><th>Kode Request</th><td><strong>${escapeHtml(it.request_code)}</strong> (${escapeHtml(it.item_qr_token)})</td></tr>
+            <tr><th>Kode Produk</th><td>${escapeHtml(it.kode_produk)}</td></tr>
+            <tr><th>Supplier</th><td>${escapeHtml(it.supplier)}</td></tr>
+            <tr><th>Qty Request</th><td>${escapeHtml(it.qty_requested)}</td></tr>
+            <tr><th>Lokasi Penempatan</th><td>${escapeHtml(it.nama_plant)} &rarr; ${escapeHtml(it.nama_gedung)} &rarr; ${escapeHtml(it.nama_lokasi)}</td></tr>
+            <tr><th>Kata Sinyal</th><td><strong>${escapeHtml(it.kata_sinyal)}</strong></td></tr>
+            <tr><th>Pernyataan Bahaya</th><td>${escapeHtml(it.pernyataan_bahaya)}</td></tr>
+            <tr><th>Penanganan</th><td>${escapeHtml(it.penanganan)}</td></tr>
+            <tr><th>Penyimpanan</th><td>${escapeHtml(it.penyimpanan)}</td></tr>
+            <tr><th>APD</th><td>Napas: ${escapeHtml(it.apd_napas)} | Tangan: ${escapeHtml(it.apd_tangan)} | Mata: ${escapeHtml(it.apd_mata)} | Kulit: ${escapeHtml(it.apd_kulit)}</td></tr>
+          </table>`;
+      }
+    })();
+  </script>
+</body>
+</html>
