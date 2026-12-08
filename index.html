@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -323,6 +324,31 @@
       });
     }
 
+    async function parseExcelFileToRows(file) {
+      if (typeof XLSX === "undefined") return [];
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const firstSheetName = wb.SheetNames[0];
+      if (!firstSheetName) return [];
+      const ws = wb.Sheets[firstSheetName];
+
+      const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      if (jsonRows.length > 0) {
+        const firstKeys = Object.keys(jsonRows[0] || {});
+        if (firstKeys.length === 2 && jsonRows.length >= 2) {
+          const kvObj = {};
+          jsonRows.forEach((r) => {
+            const k = String(r[firstKeys[0]] || "").trim();
+            const v = String(r[firstKeys[1]] || "").trim();
+            if (k) kvObj[k] = v;
+          });
+          if (Object.keys(kvObj).length > 0) return [kvObj];
+        }
+        return jsonRows;
+      }
+      return [];
+    }
+
     document.getElementById("form-upload-pdf").addEventListener("submit", async (e) => {
       e.preventDefault();
       const inputFiles = Array.from(document.getElementById("pdf-files").files || []);
@@ -352,11 +378,14 @@
       e.preventDefault();
       const inputFiles = Array.from(document.getElementById("imp-files").files || []);
       if (!inputFiles.length) return;
+
       const encoded = await Promise.all(inputFiles.map(async (f) => ({
         filename: f.name,
         mime: f.type || "application/octet-stream",
-        base64: await fileToBase64(f)
+        base64: await fileToBase64(f),
+        rows: await parseExcelFileToRows(f)
       })));
+
       const res = await callApi("import_excel", {
         files: encoded,
         divisi_id: document.getElementById("imp-divisi").value,
