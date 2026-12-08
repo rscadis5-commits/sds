@@ -33,8 +33,22 @@
       padding: 22px;
       box-shadow: 0 6px 20px rgba(3, 105, 161, 0.08);
     }
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .brand-logo {
+      max-height: 44px;
+      max-width: 140px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
     h2, h3 {
-      margin: 0 0 6px;
+      margin: 0 0 4px;
       color: #0369a1;
     }
     .muted {
@@ -177,8 +191,13 @@
 <body>
   <div class="wrap">
     <div class="box">
-      <h2>Login SDS Management</h2>
-      <p class="muted">Masuk menggunakan NIK dan password akun Anda.</p>
+      <div class="brand-header">
+        <img id="login-logo" class="brand-logo" alt="Logo SDS Management" />
+        <div>
+          <h2>Login SDS Management</h2>
+          <div style="font-size:12px; color:#0284c7;">Masuk menggunakan NIK dan password akun Anda.</div>
+        </div>
+      </div>
 
       <div id="err-box" class="err"></div>
 
@@ -239,6 +258,36 @@
     let scanRafId = null;
     let qrDetector = null;
     let lastDetectedRaw = "";
+
+    function initLoginLogo() {
+      const img = document.getElementById("login-logo");
+      if (!img) return;
+
+      const candidates = [
+        window.LOGO_URL,
+        window.APP_CONFIG && window.APP_CONFIG.LOGO_URL,
+        "./adf.JPG",
+        "./logo.png",
+        "./logo.jpg",
+        "./logo.webp",
+        "./logo.svg"
+      ].map((u) => String(u || "").trim()).filter(Boolean);
+
+      let idx = 0;
+      const tryNext = () => {
+        while (idx < candidates.length) {
+          const nextUrl = candidates[idx++];
+          if (img.dataset.tried === nextUrl) continue;
+          img.dataset.tried = nextUrl;
+          img.src = nextUrl;
+          return;
+        }
+        img.style.display = "none";
+      };
+
+      img.onerror = tryNext;
+      tryNext();
+    }
 
     function safeEscape(val) {
       if (typeof escapeHtml === "function") return escapeHtml(val);
@@ -561,6 +610,7 @@
       }
     });
 
+    initLoginLogo();
     window.addEventListener("beforeunload", stopCameraScan);
   </script>
 </body>
