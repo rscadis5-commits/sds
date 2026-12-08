@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard SDS</title>
+  <title>Dashboard - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
     .topbar { background: #e0f2fe; color: #0369a1; border-bottom: 1px solid #bae6fd; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -12,60 +12,97 @@
     .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
-    .container { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-    .btn { display: inline-block; padding: 7px 12px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #0369a1; }
     .btn-gray { background: #7dd3fc; color: #0c4a6e; }
-    .muted { color: #0284c7; font-size: 13px; }
+    .btn-gray:hover { background: #38bdf8; color: #ffffff; }
+    .muted { color: #0284c7; font-size: 12px; }
     .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    select { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 14px; }
+    .kpi .num { font-size: 24px; font-weight: 800; color: #0369a1; margin-top: 4px; }
+    .kpi.danger .num { color: #dc2626; }
+    .kpi.warn .num { color: #d97706; }
+    .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+    .bar-row { margin-bottom: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .bar-track { background: #e0f2fe; border-radius: 999px; height: 10px; overflow: hidden; }
+    .bar-fill { background: #0284c7; height: 100%; border-radius: 999px; }
+    .bar-fill-green { background: #16a34a; height: 100%; border-radius: 999px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; }
     th { background: #e0f2fe; color: #0369a1; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .stat-box { background: #f8fcff; border: 1px solid #bae6fd; border-radius: 8px; padding: 14px; }
-    .stat-num { font-size: 24px; font-weight: 700; color: #0284c7; margin-top: 4px; }
-    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 16px; }
-    .bar-row { margin-bottom: 10px; }
-    .bar-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; gap: 8px; }
-    .bar-label { font-weight: 600; color: #0c4a6e; }
-    .bar-val { font-family: monospace; font-weight: 700; color: #0284c7; }
-    .bar-track { width: 100%; height: 12px; background: #e0f2fe; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: #38bdf8; border-radius: 999px; }
-    .bar-fill-green { background: #16a34a; }
-    .bar-fill-blue { background: #0284c7; }
-    .bar-fill-amber { background: #d97706; }
+    .badge-high { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
   </style>
 </head>
 <body>
   <div id="topbar-mount"></div>
+
   <main class="container">
     <div class="card">
-      <h3>Filter Item &amp; Facility SDS</h3>
-      <form id="dash-form" class="inline" style="margin-bottom:14px;">
+      <h3 style="margin-top:0;">Filter Dashboard SDS</h3>
+      <form id="dash-filter-form" class="inline">
         <select id="d-item"></select>
         <select id="d-plant"></select>
         <select id="d-gedung"></select>
+        <select id="d-line"></select>
         <select id="d-lokasi"></select>
-        <button type="submit" class="btn">Terapkan Filter</button>
-        <button type="button" class="btn btn-gray" id="d-reset">Semua Data</button>
+        <button type="submit" class="btn">Terapkan</button>
+        <button type="button" class="btn btn-gray" onclick="resetDashFilter()">Reset</button>
       </form>
-      <div class="stats-grid" id="stats-grid"></div>
     </div>
 
-    <div class="charts-grid">
-      <div class="card" style="margin-top:0;"><h3>Grafik Item SDS</h3><div id="chart-item"></div></div>
-      <div class="card" style="margin-top:0;"><h3>Grafik per Facility (Plant)</h3><div id="chart-plant"></div></div>
-      <div class="card" style="margin-top:0;"><h3>Grafik per Facility (Gedung)</h3><div id="chart-gedung"></div></div>
-      <div class="card" style="margin-top:0;"><h3>Grafik per Facility (Lokasi)</h3><div id="chart-lokasi"></div></div>
+    <div class="kpi-grid">
+      <div class="kpi"><div>Total Data SDS</div><div class="num" id="k-total">0</div></div>
+      <div class="kpi danger"><div>Danger / Berbahaya</div><div class="num" id="k-danger">0</div></div>
+      <div class="kpi warn"><div>Warning / Awas</div><div class="num" id="k-warning">0</div></div>
+      <div class="kpi"><div>Bahaya Lain / -</div><div class="num" id="k-other">0</div></div>
+      <div class="kpi warn"><div>Health Skor &ge; 2</div><div class="num" id="k-health">0</div></div>
+      <div class="kpi danger"><div>Fire Skor &ge; 2</div><div class="num" id="k-fire">0</div></div>
+      <div class="kpi"><div>Reactivity Skor &ge; 2</div><div class="num" id="k-react">0</div></div>
+      <div class="kpi"><div>Total Request SDS</div><div class="num" id="k-req">0</div></div>
     </div>
 
     <div class="card">
-      <h3 id="alerts-title">High Risk Alerts (0)</h3>
+      <h3 style="margin-top:0;">Alert Risiko Tinggi (<span id="alert-count">0</span>)</h3>
       <table>
-        <thead><tr><th>Level</th><th>Nama Bahan</th><th>Plant</th><th>Gedung</th><th>Lokasi</th><th>Kata Sinyal</th><th>Alasan</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Level</th>
+            <th>Nama Bahan</th>
+            <th>Plant / Gedung / Line / Lokasi</th>
+            <th>Kata Sinyal</th>
+            <th>Alasan Risiko</th>
+          </tr>
+        </thead>
         <tbody id="alerts-tbody"></tbody>
       </table>
+    </div>
+
+    <div class="chart-grid">
+      <div class="card">
+        <h3 style="margin-top:0;">Top Bahan SDS</h3>
+        <div id="chart-item"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Distribusi per Plant</h3>
+        <div id="chart-plant"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Distribusi per Gedung</h3>
+        <div id="chart-gedung"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Distribusi per Line</h3>
+        <div id="chart-line"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Distribusi per Lokasi</h3>
+        <div id="chart-lokasi"></div>
+      </div>
     </div>
   </main>
 
@@ -74,84 +111,105 @@
     requireAuthOrRedirect();
     document.getElementById("topbar-mount").innerHTML = renderTopbar("dashboard");
 
-    function renderBars(elId, list, cls) {
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
+    let optionsLoaded = false;
+
+    function renderBars(elId, rows, fillClass = "bar-fill") {
       const el = document.getElementById(elId);
-      if (!list || !list.length) {
+      if (!rows || !rows.length) {
         el.innerHTML = `<p class="muted">Belum ada data.</p>`;
         return;
       }
-      el.innerHTML = list.map((b) => `
+      el.innerHTML = rows.map((x) => `
         <div class="bar-row">
-          <div class="bar-meta"><span class="bar-label">${escapeHtml(b.label)}</span><span class="bar-val">${b.count}</span></div>
-          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${b.pct}%;"></div></div>
+          <div class="bar-label">
+            <span>${escapeHtml(x.label)}</span>
+            <strong>${x.count}</strong>
+          </div>
+          <div class="bar-track"><div class="${fillClass}" style="width:${x.pct || 0}%;"></div></div>
         </div>`).join("");
     }
 
-    async function loadDashboard(params = {}) {
-      const res = await callApi("dashboard", params, "GET");
-      if (!res.ok) return;
-
-      const m = res.masters || { plant: [], gedung: [], lokasi: [] };
-      const itemSel = document.getElementById("d-item");
-      const pSel = document.getElementById("d-plant");
-      const gSel = document.getElementById("d-gedung");
-      const lSel = document.getElementById("d-lokasi");
-
-      itemSel.innerHTML = `<option value="">Semua Item</option>` + (res.item_options || []).map((x) => `<option value="${x.id}">${escapeHtml(x.label)}</option>`).join("");
-      pSel.innerHTML = `<option value="">Semua Plant</option>` + m.plant.map((p) => `<option value="${p.id}">${escapeHtml(p.nama_plant)}</option>`).join("");
-
-      const allGdgs = m.gedung.map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
-      const allLocs = m.lokasi.map((l) => ({ id: l.id, label: l.nama_lokasi, parent_id: l.gedung_id }));
-      pSel.onchange = () => {
-        populateCascade(pSel, gSel, "Semua Gedung", allGdgs);
-        populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-      };
-      gSel.onchange = () => populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-      populateCascade(pSel, gSel, "Semua Gedung", allGdgs);
-      populateCascade(gSel, lSel, "Semua Lokasi", allLocs);
-
-      const st = res.stats || {};
-      document.getElementById("stats-grid").innerHTML = `
-        <div class="stat-box"><div class="muted">Total SDS</div><div class="stat-num">${st.total || 0}</div></div>
-        <div class="stat-box"><div class="muted">Total Request SDS</div><div class="stat-num">${res.req_count || 0}</div></div>
-        <div class="stat-box"><div class="muted">Berbahaya / Danger</div><div class="stat-num">${st.danger_count || 0}</div></div>
-        <div class="stat-box"><div class="muted">Peringatan / Warning</div><div class="stat-num">${st.warning_count || 0}</div></div>
-        <div class="stat-box"><div class="muted">High Risk Alerts</div><div class="stat-num">${(res.alerts || []).length}</div></div>
-      `;
-
-      renderBars("chart-item", res.charts?.item_chart, "bar-fill-blue");
-      renderBars("chart-plant", res.charts?.plant_chart, "bar-fill-green");
-      renderBars("chart-gedung", res.charts?.gedung_chart, "bar-fill-amber");
-      renderBars("chart-lokasi", res.charts?.lokasi_chart, "");
-
-      const alerts = res.alerts || [];
-      document.getElementById("alerts-title").textContent = `High Risk Alerts (${alerts.length})`;
-      document.getElementById("alerts-tbody").innerHTML = alerts.length
-        ? alerts.map((a) => `
-          <tr>
-            <td><strong>${escapeHtml(a.level)}</strong></td>
-            <td><strong>${escapeHtml(a.nama_bahan)}</strong></td>
-            <td>${escapeHtml(a.nama_plant)}</td>
-            <td>${escapeHtml(a.nama_gedung)}</td>
-            <td>${escapeHtml(a.nama_lokasi)}</td>
-            <td>${escapeHtml(a.kata_sinyal)}</td>
-            <td>${escapeHtml(a.reason)}</td>
-          </tr>`).join("")
-        : `<tr><td colspan="7">Tidak ada alert risiko tinggi.</td></tr>`;
-    }
-
-    document.getElementById("dash-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      loadDashboard({
+    function getDashParams() {
+      return {
         item_id: document.getElementById("d-item").value,
         plant_id: document.getElementById("d-plant").value,
         gedung_id: document.getElementById("d-gedung").value,
+        line_id: document.getElementById("d-line").value,
         lokasi_id: document.getElementById("d-lokasi").value
-      });
-    });
+      };
+    }
 
-    document.getElementById("d-reset").addEventListener("click", () => {
-      document.getElementById("dash-form").reset();
+    async function loadDashboard() {
+      const res = await callApi("dashboard", getDashParams(), "GET");
+      if (!res.ok) return;
+
+      MASTERS = res.masters || MASTERS;
+      if (!optionsLoaded) {
+        const itemEl = document.getElementById("d-item");
+        itemEl.innerHTML = `<option value="">Semua Item SDS</option>` +
+          (res.item_options || []).map((o) => `<option value="${o.id}">${escapeHtml(o.label)}</option>`).join("");
+
+        bindFacilityCascade(
+          document.getElementById("d-plant"),
+          document.getElementById("d-gedung"),
+          document.getElementById("d-line"),
+          document.getElementById("d-lokasi"),
+          MASTERS,
+          "Semua "
+        );
+        optionsLoaded = true;
+      }
+
+      const st = res.stats || {};
+      document.getElementById("k-total").textContent = st.total ?? 0;
+      document.getElementById("k-danger").textContent = st.danger_count ?? 0;
+      document.getElementById("k-warning").textContent = st.warning_count ?? 0;
+      document.getElementById("k-other").textContent = st.other_count ?? 0;
+      document.getElementById("k-health").textContent = st.high_health ?? 0;
+      document.getElementById("k-fire").textContent = st.high_fire ?? 0;
+      document.getElementById("k-react").textContent = st.high_react ?? 0;
+      document.getElementById("k-req").textContent = res.req_count ?? 0;
+
+      const alerts = res.alerts || [];
+      document.getElementById("alert-count").textContent = alerts.length;
+      document.getElementById("alerts-tbody").innerHTML = alerts.length
+        ? alerts.map((a) => {
+            const area = [a.nama_plant, a.nama_gedung, a.nama_line, a.nama_lokasi].filter((v) => v && v !== "-").join(" / ") || "-";
+            return `
+              <tr>
+                <td><span class="badge-high">${escapeHtml(a.level)}</span></td>
+                <td><strong>${escapeHtml(a.nama_bahan)}</strong></td>
+                <td>${escapeHtml(area)}</td>
+                <td>${escapeHtml(a.kata_sinyal)}</td>
+                <td>${escapeHtml(a.reason)}</td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="5">Tidak ada alert risiko tinggi pada filter ini.</td></tr>`;
+
+      const ch = res.charts || {};
+      renderBars("chart-item", ch.item_chart, "bar-fill");
+      renderBars("chart-plant", ch.plant_chart, "bar-fill-green");
+      renderBars("chart-gedung", ch.gedung_chart, "bar-fill");
+      renderBars("chart-line", ch.line_chart, "bar-fill-green");
+      renderBars("chart-lokasi", ch.lokasi_chart, "bar-fill");
+    }
+
+    function resetDashFilter() {
+      document.getElementById("dash-filter-form").reset();
+      bindFacilityCascade(
+        document.getElementById("d-plant"),
+        document.getElementById("d-gedung"),
+        document.getElementById("d-line"),
+        document.getElementById("d-lokasi"),
+        MASTERS,
+        "Semua "
+      );
+      loadDashboard();
+    }
+
+    document.getElementById("dash-filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
       loadDashboard();
     });
 
