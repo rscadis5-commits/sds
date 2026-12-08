@@ -252,12 +252,15 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="./config.js"></script>
   <script>
     let camStream = null;
     let scanRafId = null;
     let qrDetector = null;
     let lastDetectedRaw = "";
+    const scanCanvas = document.createElement("canvas");
+    const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
     function initLoginLogo() {
       const img = document.getElementById("login-logo");
@@ -377,6 +380,79 @@
       const token = tokenMatch ? tokenMatch[1] : text;
       const type = token.toUpperCase().startsWith("QR-ITM-") ? "item" : "req";
       return { type, token };
+    }
+
+    function decodeImageElementToQr(imgEl) {
+      if (!imgEl || !scanCtx) return "";
+
+      if (typeof BarcodeDetector !== "undefined" && typeof createImageBitmap === "function") {
+        // BarcodeDetector dipakai di async wrapper jika tersedia
+      }
+
+      const maxDim = 1200;
+      let w = imgEl.naturalWidth || imgEl.width || 0;
+      let h = imgEl.naturalHeight || imgEl.height || 0;
+      if (!w || !h) return "";
+
+      if (w > maxDim || h > maxDim) {
+        const scale = Math.min(maxDim / w, maxDim / h);
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+      }
+
+      scanCanvas.width = w;
+      scanCanvas.height = h;
+      scanCtx.clearRect(0, 0, w, h);
+      scanCtx.drawImage(imgEl, 0, 0, w, h);
+
+      if (typeof jsQR === "function") {
+        const imageData = scanCtx.getImageData(0, 0, w, h);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "attemptBoth"
+        });
+        if (code && code.data) {
+          return String(code.data).trim();
+        }
+      }
+      return "";
+    }
+
+    async function detectQrFromSource(sourceEl) {
+      if (typeof BarcodeDetector !== "undefined") {
+        try {
+          if (!qrDetector) qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
+          const codes = await qrDetector.detect(sourceEl);
+          if (codes && codes.length && codes[0].rawValue) {
+            return String(codes[0].rawValue).trim();
+          }
+        } catch (_) {}
+      }
+
+      if (sourceEl && (sourceEl.tagName === "VIDEO" || sourceEl.tagName === "CANVAS")) {
+        const w = sourceEl.videoWidth || sourceEl.width || 0;
+        const h = sourceEl.videoHeight || sourceEl.height || 0;
+        if (w && h && scanCtx && typeof jsQR === "function") {
+          const targetW = Math.min(800, w);
+          const targetH = Math.max(1, Math.round((h * targetW) / w));
+          scanCanvas.width = targetW;
+          scanCanvas.height = targetH;
+          scanCtx.drawImage(sourceEl, 0, 0, targetW, targetH);
+          const imageData = scanCtx.getImageData(0, 0, targetW, targetH);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: "dontInvert"
+          });
+          if (code && code.data) {
+            return String(code.data).trim();
+          }
+        }
+        return "";
+      }
+
+      if (sourceEl && sourceEl.tagName === "IMG") {
+        return decodeImageElementToQr(sourceEl);
+      }
+
+      return "";
     }
 
     function renderQrResult(data) {
@@ -513,13 +589,12 @@
         showQrMsg("Kamera tidak didukung di browser ini. Gunakan tombol 'Pilih Gambar QR' atau tempel token/URL.", true);
         return;
       }
-      if (typeof BarcodeDetector === "undefined") {
-        showQrMsg("Scanner kamera otomatis tidak didukung browser ini. Silakan 'Pilih Gambar QR' atau tempel token/URL.", true);
+      if (typeof BarcodeDetector === "undefined" && typeof jsQR !== "function") {
+        showQrMsg("Decoder QR tidak tersedia. Silakan tempel token/URL QR secara manual.", true);
         return;
       }
 
       try {
-        if (!qrDetector) qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
         camStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false
@@ -534,23 +609,22 @@
         document.getElementById("btn-stop-cam").style.display = "inline-block";
         document.getElementById("camera-status").textContent = "Arahkan kamera ke QR Request atau QR Item...";
 
+        let busy = false;
         const tick = async () => {
-          if (!camStream || video.readyState < 2) {
-            scanRafId = requestAnimationFrame(tick);
-            return;
-          }
-          try {
-            const codes = await qrDetector.detect(video);
-            if (codes && codes.length && codes[0].rawValue) {
-              const rawVal = String(codes[0].rawValue).trim();
+          if (!camStream) return;
+          if (!busy && video.readyState >= 2) {
+            busy = true;
+            try {
+              const rawVal = await detectQrFromSource(video);
               if (rawVal && rawVal !== lastDetectedRaw) {
                 lastDetectedRaw = rawVal;
                 stopCameraScan();
                 await processScannedRaw(rawVal);
                 return;
               }
-            }
-          } catch (_) {}
+            } catch (_) {}
+            busy = false;
+          }
           scanRafId = requestAnimationFrame(tick);
         };
 
@@ -566,22 +640,27 @@
       event.target.value = "";
       if (!file) return;
 
-      if (typeof BarcodeDetector === "undefined" || typeof createImageBitmap === "undefined") {
-        showQrMsg("Pembacaan gambar QR otomatis belum didukung browser ini. Silakan tempel URL atau token QR secara manual.", true);
-        return;
-      }
-
+      showQrMsg("Membaca gambar QR...");
+      const objectUrl = URL.createObjectURL(file);
       try {
-        if (!qrDetector) qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
-        const bitmap = await createImageBitmap(file);
-        const codes = await qrDetector.detect(bitmap);
-        if (codes && codes.length && codes[0].rawValue) {
-          await processScannedRaw(codes[0].rawValue);
+        const img = new Image();
+        img.decoding = "async";
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = objectUrl;
+        });
+
+        const rawVal = await detectQrFromSource(img);
+        if (rawVal) {
+          await processScannedRaw(rawVal);
         } else {
           showQrMsg("QR tidak terbaca pada gambar tersebut. Coba gambar yang lebih jelas atau tempel token/URL secara manual.", true);
         }
       } catch (_) {
-        showQrMsg("Gagal membaca gambar QR. Silakan tempel token atau link QR secara manual.", true);
+        showQrMsg("Gagal memuat gambar QR. Silakan tempel token atau link QR secara manual.", true);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
       }
     }
 
