@@ -31,6 +31,7 @@
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-green { background: #16a34a; }
     .btn-green:hover { background: #15803d; }
     .btn-red { background: #dc2626; }
@@ -119,7 +120,7 @@
           <select id="pdf-gedung"></select>
           <select id="pdf-line"></select>
           <select id="pdf-lokasi"></select>
-          <button type="submit" class="btn btn-green">Upload PDF</button>
+          <button type="submit" id="btn-upload-pdf" class="btn btn-green">Upload PDF</button>
         </form>
       </div>
 
@@ -135,7 +136,7 @@
           <select id="imp-gedung"></select>
           <select id="imp-line"></select>
           <select id="imp-lokasi"></select>
-          <button type="submit" class="btn">Import Excel</button>
+          <button type="submit" id="btn-import-excel" class="btn">Import Excel</button>
         </form>
       </div>
     </div>
@@ -180,6 +181,8 @@
         </thead>
         <tbody id="tbody-records"></tbody>
       </table>
+
+      <div id="records-pagination" class="inline no-print" style="justify-content:space-between; margin-top:10px;"></div>
     </div>
 
     <!-- 3. BUAT REQUEST SDS & QR CODE -->
@@ -193,15 +196,18 @@
         <select id="req-line"></select>
         <select id="req-lokasi"></select>
         <input type="text" id="req-catatan" placeholder="Catatan permintaan..." style="width:220px;" />
-        <button type="submit" class="btn btn-green">Submit Request SDS</button>
+        <button type="submit" id="btn-create-req" class="btn btn-green">Submit Request SDS</button>
       </form>
     </div>
 
     <!-- 4. DAFTAR REQUEST SDS & QR -->
     <div class="card">
       <div class="inline" style="justify-content:space-between;">
-        <h3 style="margin:0;">Daftar Request SDS &amp; QR Code</h3>
-        <button type="button" class="btn btn-gray no-print" onclick="window.print()">Print QR / Halaman</button>
+        <h3 style="margin:0;">Daftar Request SDS &amp; QR Code (<span id="req-count-label">0</span>)</h3>
+        <div class="inline no-print">
+          <button type="button" id="btn-toggle-all-req" class="btn btn-gray" onclick="toggleShowAllRequests()">Tampilkan Semua</button>
+          <button type="button" class="btn btn-gray" onclick="window.print()">Print QR / Halaman</button>
+        </div>
       </div>
       <div id="requests-wrap" style="margin-top:10px;"></div>
     </div>
@@ -283,6 +289,12 @@
     let ALL_RECORDS = [];
     let RECORDS = [];
     let REQUESTS = [];
+
+    const RECORDS_PAGE_SIZE = 25;
+    let recordsPage = 1;
+    const REQUESTS_DEFAULT_LIMIT = 10;
+    let showAllRequests = false;
+    let cascadesInitialized = false;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -398,7 +410,11 @@
         return;
       }
 
-      setupAllCascades(MASTERS);
+      if (!cascadesInitialized) {
+        setupAllCascades(MASTERS);
+        cascadesInitialized = true;
+      }
+
       document.getElementById("edit-req-id").value = rq.id;
       document.getElementById("edit-req-title").textContent = `Edit Request SDS - ${rq.request_code || rq.id}`;
 
@@ -479,7 +495,34 @@
     }
 
     function qrImageUrl(payloadText) {
-      return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
+      return "https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=" + encodeURIComponent(payloadText);
+    }
+
+    function renderRecordsPagination() {
+      const pagWrap = document.getElementById("records-pagination");
+      const total = RECORDS.length;
+      if (!total) {
+        pagWrap.innerHTML = "";
+        return;
+      }
+      const totalPages = Math.max(1, Math.ceil(total / RECORDS_PAGE_SIZE));
+      if (recordsPage > totalPages) recordsPage = totalPages;
+
+      const startIdx = (recordsPage - 1) * RECORDS_PAGE_SIZE;
+      const endIdx = Math.min(total, startIdx + RECORDS_PAGE_SIZE);
+
+      pagWrap.innerHTML = `
+        <span class="muted">Menampilkan ${startIdx + 1}-${endIdx} dari ${total} data SDS (Hal ${recordsPage}/${totalPages})</span>
+        <div class="inline">
+          <button type="button" class="btn btn-gray" ${recordsPage <= 1 ? "disabled" : ""} onclick="changeRecordsPage(${recordsPage - 1})">Prev</button>
+          <button type="button" class="btn btn-gray" ${recordsPage >= totalPages ? "disabled" : ""} onclick="changeRecordsPage(${recordsPage + 1})">Next</button>
+        </div>
+      `;
+    }
+
+    function changeRecordsPage(nextPage) {
+      recordsPage = Math.max(1, nextPage);
+      renderRecords();
     }
 
     function renderRecords() {
@@ -488,10 +531,14 @@
       const tbody = document.getElementById("tbody-records");
       if (!RECORDS.length) {
         tbody.innerHTML = `<tr><td colspan="10">Tidak ada data SDS yang cocok.</td></tr>`;
+        renderRecordsPagination();
         return;
       }
 
-      tbody.innerHTML = RECORDS.map((r) => {
+      const startIdx = (recordsPage - 1) * RECORDS_PAGE_SIZE;
+      const pageRows = RECORDS.slice(startIdx, startIdx + RECORDS_PAGE_SIZE);
+
+      tbody.innerHTML = pageRows.map((r) => {
         const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
         const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
         const docLink = r.file_url
@@ -515,23 +562,43 @@
             <td class="no-print">${delBtn}</td>
           </tr>`;
       }).join("");
+
+      renderRecordsPagination();
+    }
+
+    function toggleShowAllRequests() {
+      showAllRequests = !showAllRequests;
+      renderRequests();
     }
 
     function renderRequests() {
       const canDelete = isAdminRole();
       const visibleRequests = filterRequestsByUserScope(REQUESTS);
+      document.getElementById("req-count-label").textContent = visibleRequests.length;
+      const toggleBtn = document.getElementById("btn-toggle-all-req");
+      if (toggleBtn) {
+        toggleBtn.style.display = visibleRequests.length > REQUESTS_DEFAULT_LIMIT ? "" : "none";
+        toggleBtn.textContent = showAllRequests
+          ? `Tampilkan ${REQUESTS_DEFAULT_LIMIT} Terbaru`
+          : `Tampilkan Semua (${visibleRequests.length})`;
+      }
+
       const wrap = document.getElementById("requests-wrap");
       if (!visibleRequests.length) {
         wrap.innerHTML = `<p class="muted">Belum ada Request SDS untuk divisi/departemen Anda.</p>`;
         return;
       }
 
-      wrap.innerHTML = visibleRequests.map((rq) => {
+      const listToRender = showAllRequests
+        ? visibleRequests
+        : visibleRequests.slice(0, REQUESTS_DEFAULT_LIMIT);
+
+      wrap.innerHTML = listToRender.map((rq) => {
         const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
         const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
         const itemsHtml = (rq.req_items || []).map((it) => `
           <div class="qr-card">
-            <img src="${qrImageUrl(it.qr_payload)}" alt="QR Item ${escapeHtml(it.item_qr_token)}" />
+            <img loading="lazy" src="${qrImageUrl(it.qr_payload)}" alt="QR Item ${escapeHtml(it.item_qr_token)}" />
             <div class="qr-meta">
               <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
               Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
@@ -561,7 +628,7 @@
             </div>
             <div class="qr-grid">
               <div class="qr-card">
-                <img src="${qrImageUrl(rq.qr_payload)}" alt="QR Request ${escapeHtml(rq.request_code)}" />
+                <img loading="lazy" src="${qrImageUrl(rq.qr_payload)}" alt="QR Request ${escapeHtml(rq.request_code)}" />
                 <div class="qr-meta">
                   <strong>QR REQUEST</strong><br/>
                   ${escapeHtml(rq.request_code)}<br/>
@@ -587,7 +654,38 @@
       };
     }
 
-    let cascadesInitialized = false;
+    function applyLocalFilter(useServerFallbackIfEmpty = false) {
+      if (!ALL_RECORDS.length && useServerFallbackIfEmpty) {
+        return loadBootstrap();
+      }
+      const f = getCurrentFilters();
+      const q = f.q.toLowerCase();
+      RECORDS = ALL_RECORDS.filter((r) => {
+        if (q) {
+          const hit = [r.nama_bahan, r.kode_produk, r.supplier, r.nama_divisi, r.nama_departemen, r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi]
+            .some((v) => String(v || "").toLowerCase().indexOf(q) !== -1);
+          if (!hit) return false;
+        }
+        if (f.signal) {
+          const sig = String(r.kata_sinyal || "-").trim();
+          if (f.signal === "-") {
+            if (sig !== "" && sig !== "-") return false;
+          } else if (sig.toLowerCase().indexOf(f.signal.toLowerCase()) === -1) {
+            return false;
+          }
+        }
+        if (f.divisi_id && String(r.divisi_id) !== String(f.divisi_id)) return false;
+        if (f.departemen_id && String(r.departemen_id) !== String(f.departemen_id)) return false;
+        if (f.plant_id && String(r.plant_id) !== String(f.plant_id)) return false;
+        if (f.gedung_id && String(r.gedung_id) !== String(f.gedung_id)) return false;
+        if (f.line_id && String(r.line_id) !== String(f.line_id)) return false;
+        if (f.lokasi_id && String(r.lokasi_id) !== String(f.lokasi_id)) return false;
+        return true;
+      });
+      recordsPage = 1;
+      renderRecords();
+    }
+
     async function loadBootstrap(extraParams = {}) {
       applyRoleVisibility();
       const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
@@ -597,12 +695,13 @@
       }
       MASTERS = res.masters || MASTERS;
       ALL_RECORDS = res.all_records || res.records || [];
-      RECORDS = res.records || [];
+      RECORDS = res.records || ALL_RECORDS;
       REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupAllCascades(MASTERS);
         cascadesInitialized = true;
       }
+      recordsPage = 1;
       renderRecords();
       renderRequests();
     }
@@ -613,8 +712,16 @@
 
     function resetSdsFilter() {
       document.getElementById("form-filter-sds").reset();
-      setupAllCascades(MASTERS);
-      loadBootstrap();
+      if (cascadesInitialized) {
+        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = "";
+            el.dispatchEvent(new Event("change"));
+          }
+        });
+      }
+      applyLocalFilter(true);
     }
 
     function fileToBase64(file) {
@@ -776,26 +883,34 @@
         showFlash("Akses ditolak. Hanya Admin yang boleh mengupload PDF SDS.");
         return;
       }
+      const btn = document.getElementById("btn-upload-pdf");
       const inputFiles = Array.from(document.getElementById("pdf-files").files || []);
       if (!inputFiles.length) return;
-      const encoded = await Promise.all(inputFiles.map(async (f) => ({
-        filename: f.name,
-        mime: f.type || "application/pdf",
-        base64: await fileToBase64(f)
-      })));
-      const res = await callApi("upload_pdf", {
-        files: encoded,
-        divisi_id: document.getElementById("pdf-divisi").value,
-        departemen_id: document.getElementById("pdf-departemen").value,
-        plant_id: document.getElementById("pdf-plant").value,
-        gedung_id: document.getElementById("pdf-gedung").value,
-        line_id: document.getElementById("pdf-line").value,
-        lokasi_id: document.getElementById("pdf-lokasi").value
-      }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) {
-        e.target.reset();
-        loadBootstrap();
+      btn.disabled = true;
+      btn.textContent = "Mengupload...";
+      try {
+        const encoded = await Promise.all(inputFiles.map(async (f) => ({
+          filename: f.name,
+          mime: f.type || "application/pdf",
+          base64: await fileToBase64(f)
+        })));
+        const res = await callApi("upload_pdf", {
+          files: encoded,
+          divisi_id: document.getElementById("pdf-divisi").value,
+          departemen_id: document.getElementById("pdf-departemen").value,
+          plant_id: document.getElementById("pdf-plant").value,
+          gedung_id: document.getElementById("pdf-gedung").value,
+          line_id: document.getElementById("pdf-line").value,
+          lokasi_id: document.getElementById("pdf-lokasi").value
+        }, "POST");
+        if (res.message) showFlash(res.message);
+        if (res.ok) {
+          e.target.reset();
+          await loadBootstrap();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Upload PDF";
       }
     });
 
@@ -805,35 +920,42 @@
         showFlash("Akses ditolak. Hanya Admin yang boleh mengimpor Excel SDS.");
         return;
       }
+      const btn = document.getElementById("btn-import-excel");
       const inputFiles = Array.from(document.getElementById("imp-files").files || []);
       if (!inputFiles.length) return;
+      btn.disabled = true;
+      btn.textContent = "Mengimpor...";
+      try {
+        const encoded = await Promise.all(inputFiles.map(async (f) => ({
+          filename: f.name,
+          mime: f.type || "application/octet-stream",
+          base64: await fileToBase64(f),
+          rows: await parseExcelFileToRows(f)
+        })));
 
-      const encoded = await Promise.all(inputFiles.map(async (f) => ({
-        filename: f.name,
-        mime: f.type || "application/octet-stream",
-        base64: await fileToBase64(f),
-        rows: await parseExcelFileToRows(f)
-      })));
-
-      const res = await callApi("import_excel", {
-        files: encoded,
-        divisi_id: document.getElementById("imp-divisi").value,
-        departemen_id: document.getElementById("imp-departemen").value,
-        plant_id: document.getElementById("imp-plant").value,
-        gedung_id: document.getElementById("imp-gedung").value,
-        line_id: document.getElementById("imp-line").value,
-        lokasi_id: document.getElementById("imp-lokasi").value
-      }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) {
-        e.target.reset();
-        loadBootstrap();
+        const res = await callApi("import_excel", {
+          files: encoded,
+          divisi_id: document.getElementById("imp-divisi").value,
+          departemen_id: document.getElementById("imp-departemen").value,
+          plant_id: document.getElementById("imp-plant").value,
+          gedung_id: document.getElementById("imp-gedung").value,
+          line_id: document.getElementById("imp-line").value,
+          lokasi_id: document.getElementById("imp-lokasi").value
+        }, "POST");
+        if (res.message) showFlash(res.message);
+        if (res.ok) {
+          e.target.reset();
+          await loadBootstrap();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Import Excel";
       }
     });
 
     document.getElementById("form-filter-sds").addEventListener("submit", (e) => {
       e.preventDefault();
-      loadBootstrap();
+      applyLocalFilter(true);
     });
 
     document.getElementById("form-create-req").addEventListener("submit", async (e) => {
@@ -843,20 +965,28 @@
         showFlash("Centang minimal satu item SDS pada tabel di atas.");
         return;
       }
-      const res = await callApi("create_request", {
-        items: selectedIds.map((id) => ({ record_id: id, qty: 1 })),
-        divisi_id: document.getElementById("req-divisi").value,
-        departemen_id: document.getElementById("req-departemen").value,
-        plant_id: document.getElementById("req-plant").value,
-        gedung_id: document.getElementById("req-gedung").value,
-        line_id: document.getElementById("req-line").value,
-        lokasi_id: document.getElementById("req-lokasi").value,
-        catatan: document.getElementById("req-catatan").value
-      }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) {
-        document.getElementById("req-catatan").value = "";
-        loadBootstrap();
+      const btn = document.getElementById("btn-create-req");
+      btn.disabled = true;
+      btn.textContent = "Mengirim...";
+      try {
+        const res = await callApi("create_request", {
+          items: selectedIds.map((id) => ({ record_id: id, qty: 1 })),
+          divisi_id: document.getElementById("req-divisi").value,
+          departemen_id: document.getElementById("req-departemen").value,
+          plant_id: document.getElementById("req-plant").value,
+          gedung_id: document.getElementById("req-gedung").value,
+          line_id: document.getElementById("req-line").value,
+          lokasi_id: document.getElementById("req-lokasi").value,
+          catatan: document.getElementById("req-catatan").value
+        }, "POST");
+        if (res.message) showFlash(res.message);
+        if (res.ok) {
+          document.getElementById("req-catatan").value = "";
+          await loadBootstrap();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Request SDS";
       }
     });
 
@@ -868,7 +998,7 @@
       if (!confirm("Hapus data SDS #" + id + "?")) return;
       const res = await callApi("delete_record", { id }, "POST");
       if (res.message) showFlash(res.message);
-      if (res.ok) loadBootstrap();
+      if (res.ok) await loadBootstrap();
     }
 
     async function deleteRequest(id) {
@@ -879,7 +1009,7 @@
       if (!confirm("Hapus Request SDS #" + id + "?")) return;
       const res = await callApi("delete_request", { id }, "POST");
       if (res.message) showFlash(res.message);
-      if (res.ok) loadBootstrap();
+      if (res.ok) await loadBootstrap();
     }
 
     applyRoleVisibility();
