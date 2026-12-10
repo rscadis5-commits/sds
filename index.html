@@ -285,6 +285,8 @@
     const curUser = requireAuthOrRedirect();
     document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
 
+    const MASTERS_CACHE_KEY = "sds_masters_cache_v1";
+
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let ALL_RECORDS = [];
     let RECORDS = [];
@@ -295,6 +297,26 @@
     const REQUESTS_DEFAULT_LIMIT = 10;
     let showAllRequests = false;
     let cascadesInitialized = false;
+    let editCascadeInitialized = false;
+
+    function loadCachedMasters() {
+      try {
+        const raw = localStorage.getItem(MASTERS_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveCachedMasters(masters) {
+      try {
+        if (masters && typeof masters === "object") {
+          localStorage.setItem(MASTERS_CACHE_KEY, JSON.stringify(masters));
+        }
+      } catch (_) {}
+    }
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -339,25 +361,37 @@
       populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
     }
 
-    function setupAllCascades(masters) {
+    function setupSingleCascadeSet(dId, depId, pId, gId, lnId, lId, pfx, masters) {
+      bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
+      bindFacilityCascade(
+        document.getElementById(pId),
+        document.getElementById(gId),
+        document.getElementById(lnId),
+        document.getElementById(lId),
+        masters,
+        pfx
+      );
+    }
+
+    function setupAllCascades(masters, includeEditModal = false) {
       const sets = [
         ["pdf-divisi", "pdf-departemen", "pdf-plant", "pdf-gedung", "pdf-line", "pdf-lokasi", "-- Pilih "],
         ["imp-divisi", "imp-departemen", "imp-plant", "imp-gedung", "imp-line", "imp-lokasi", "-- Pilih "],
         ["req-divisi", "req-departemen", "req-plant", "req-gedung", "req-line", "req-lokasi", "-- Pilih "],
-        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "],
-        ["edit-req-divisi", "edit-req-departemen", "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi", "-- Pilih "]
+        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "]
       ];
       sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
-        bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
-        bindFacilityCascade(
-          document.getElementById(pId),
-          document.getElementById(gId),
-          document.getElementById(lnId),
-          document.getElementById(lId),
-          masters,
-          pfx
-        );
+        setupSingleCascadeSet(dId, depId, pId, gId, lnId, lId, pfx, masters);
       });
+
+      if (includeEditModal) {
+        setupSingleCascadeSet(
+          "edit-req-divisi", "edit-req-departemen",
+          "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi",
+          "-- Pilih ", masters
+        );
+        editCascadeInitialized = true;
+      }
     }
 
     function setEditCascadeValues(rq) {
@@ -410,9 +444,13 @@
         return;
       }
 
-      if (!cascadesInitialized) {
-        setupAllCascades(MASTERS);
-        cascadesInitialized = true;
+      if (!editCascadeInitialized) {
+        setupSingleCascadeSet(
+          "edit-req-divisi", "edit-req-departemen",
+          "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi",
+          "-- Pilih ", MASTERS
+        );
+        editCascadeInitialized = true;
       }
 
       document.getElementById("edit-req-id").value = rq.id;
@@ -693,12 +731,17 @@
         showFlash(res.message || "Gagal memuat data.");
         return;
       }
-      MASTERS = res.masters || MASTERS;
+      const incomingMasters = res.masters || MASTERS;
+      const mastersChanged = JSON.stringify(incomingMasters) !== JSON.stringify(MASTERS);
+      MASTERS = incomingMasters;
+      saveCachedMasters(MASTERS);
+
       ALL_RECORDS = res.all_records || res.records || [];
       RECORDS = res.records || ALL_RECORDS;
       REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
-      if (!cascadesInitialized) {
-        setupAllCascades(MASTERS);
+
+      if (!cascadesInitialized || mastersChanged) {
+        setupAllCascades(MASTERS, editCascadeInitialized);
         cascadesInitialized = true;
       }
       recordsPage = 1;
@@ -1013,6 +1056,12 @@
     }
 
     applyRoleVisibility();
+    const cachedMasters = loadCachedMasters();
+    if (cachedMasters) {
+      MASTERS = cachedMasters;
+      setupAllCascades(MASTERS, false);
+      cascadesInitialized = true;
+    }
     loadBootstrap();
   </script>
 </body>
