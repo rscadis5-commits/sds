@@ -252,7 +252,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js](https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js)"></script>
   <script src="./config.js"></script>
   <script>
     let camStream = null;
@@ -303,6 +303,9 @@
     }
 
     function saveLoginSession(token, user) {
+      if (typeof clearCachedMasters === "function") {
+        clearCachedMasters();
+      }
       if (token) {
         localStorage.setItem("sds_token", token);
         localStorage.setItem("token", token);
@@ -384,10 +387,6 @@
 
     function decodeImageElementToQr(imgEl) {
       if (!imgEl || !scanCtx) return "";
-
-      if (typeof BarcodeDetector !== "undefined" && typeof createImageBitmap === "function") {
-        // BarcodeDetector dipakai di async wrapper jika tersedia
-      }
 
       const maxDim = 1200;
       let w = imgEl.naturalWidth || imgEl.width || 0;
