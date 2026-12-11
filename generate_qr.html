@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <title>Generate QR SDS - SDS Management</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: #e0f2fe;
+      color: #0369a1;
+      border-bottom: 1px solid #bae6fd;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(3, 105, 161, 0.08);
+    }
+    .menu-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0369a1; font-weight: 700; font-size: 16px; }
+    .menu-logo { height: 34px; width: auto; max-width: 96px; object-fit: contain; background: #ffffff; border: 1px solid #bae6fd; border-radius: 5px; padding: 2px; }
+    .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .nav-links a { color: #0369a1; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+    .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #0369a1; }
+    .btn-green { background: #16a34a; }
+    .btn-green:hover { background: #15803d; }
+    .btn-red { background: #dc2626; }
+    .btn-red:hover { background: #b91c1c; }
+    .btn-gray { background: #7dd3fc; color: #0c4a6e; }
+    .btn-gray:hover { background: #38bdf8; color: #ffffff; }
+    .muted { color: #0284c7; font-size: 12px; }
+    .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input[type="text"], input[type="number"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
+    th { background: #e0f2fe; color: #0369a1; }
+    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+    .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
+    .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 148px; height: 148px; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
+    .qr-box img, .qr-box canvas { max-width: 140px; max-height: 140px; width: auto; height: auto; }
+    .qr-meta { font-size: 11px; color: #0c4a6e; margin-top: 6px; line-height: 1.4; word-break: break-all; }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 74, 110, 0.45);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-box {
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(3, 105, 161, 0.2);
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #0c4a6e;
+    }
+    .modal-field select, .modal-field input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .edit-item-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    @media print {
+      .topbar, .no-print, .modal-backdrop { display: none !important; }
+      body { background: #fff; }
+      .card { border: 0; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container">
+    <div id="flash-box" class="flash" style="display:none;"></div>
+
+    <!-- 1. PILIH ITEM SDS & GENERATE QR REQUEST -->
+    <div class="card no-print">
+      <div class="inline" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 style="margin:0;">Generate QR SDS (Pilih Item SDS)</h3>
+        <div class="inline">
+          <input type="text" id="qr-item-search" placeholder="Cari nama bahan / kode / supplier..." style="width:240px;" oninput="renderItemPicker()" />
+          <span class="muted">Terpilih: <strong id="selected-item-count">0</strong> item</span>
+        </div>
+      </div>
+
+      <form id="form-generate-qr" class="inline" style="margin-bottom:10px;">
+        <select id="req-divisi"></select>
+        <select id="req-departemen"></select>
+        <select id="req-plant"></select>
+        <select id="req-gedung"></select>
+        <select id="req-line"></select>
+        <select id="req-lokasi"></select>
+        <input type="text" id="req-catatan" placeholder="Catatan permintaan / penempatan QR..." style="width:230px;" />
+        <button type="submit" class="btn btn-green">Generate QR &amp; Request SDS</button>
+      </form>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;"><input type="checkbox" id="chk-all-qr" onclick="toggleAllQrChecks(this)" /></th>
+            <th>ID</th>
+            <th>Nama Bahan</th>
+            <th>Kode Produk</th>
+            <th>Supplier</th>
+            <th>Kata Sinyal</th>
+            <th>Area Asal</th>
+            <th style="width:90px;">Qty</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-qr-items"></tbody>
+      </table>
+    </div>
+
+    <!-- 2. DAFTAR REQUEST SDS & QR CODE -->
+    <div class="card">
+      <div class="inline" style="justify-content:space-between;">
+        <h3 style="margin:0;">Daftar Request SDS &amp; QR Code (<span id="req-list-count">0</span>)</h3>
+        <div class="inline no-print">
+          <button type="button" class="btn btn-gray" onclick="loadQrData()">Refresh QR</button>
+          <button type="button" class="btn btn-gray" onclick="window.print()">Print QR / Halaman</button>
+        </div>
+      </div>
+      <div id="requests-wrap" style="margin-top:10px;"></div>
+    </div>
+  </main>
+
+  <!-- MODAL EDIT REQUEST SDS -->
+  <div id="edit-req-modal" class="modal-backdrop no-print" onclick="if(event.target===this) closeEditRequestModal()">
+    <div class="modal-box">
+      <div class="inline" style="justify-content:space-between; margin-bottom:12px;">
+        <h3 id="edit-req-title" style="margin:0;">Edit Request SDS</h3>
+        <button type="button" class="btn btn-gray" onclick="closeEditRequestModal()">Tutup</button>
+      </div>
+
+      <form id="form-edit-request" onsubmit="submitEditRequest(event)">
+        <input type="hidden" id="edit-req-id" />
+
+        <div class="modal-grid">
+          <div class="modal-field">
+            <label for="edit-req-status">Status</label>
+            <select id="edit-req-status">
+              <option value="Submitted">Submitted</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-divisi">Divisi</label>
+            <select id="edit-req-divisi"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-departemen">Departemen</label>
+            <select id="edit-req-departemen"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-plant">Plant</label>
+            <select id="edit-req-plant"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-gedung">Gedung</label>
+            <select id="edit-req-gedung"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-line">Line</label>
+            <select id="edit-req-line"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-lokasi">Lokasi</label>
+            <select id="edit-req-lokasi"></select>
+          </div>
+          <div class="modal-field">
+            <label for="edit-req-catatan">Catatan</label>
+            <input type="text" id="edit-req-catatan" placeholder="Catatan permintaan..." />
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div class="inline" style="justify-content:space-between; margin-bottom:8px;">
+            <strong style="font-size:13px;">Item SDS dalam Request</strong>
+            <button type="button" class="btn btn-gray" onclick="addEditRequestItemRow('', 1, '')">+ Tambah Item</button>
+          </div>
+          <div id="edit-req-items-wrap"></div>
+        </div>
+
+        <div class="inline" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-gray" onclick="closeEditRequestModal()">Batal</button>
+          <button type="submit" id="btn-save-edit-req" class="btn btn-green">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script>
+    const curUser = requireAuthOrRedirect();
+    document.getElementById("topbar-mount").innerHTML = renderTopbar("generate_qr");
+
+    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
+    let ALL_RECORDS = [];
+    let REQUESTS = [];
+    let cascadesInitialized = false;
+    const SELECTED_ITEMS = new Map(); // record_id -> qty
+
+    function getActiveUser() {
+      return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
+    }
+
+    function isAdminRole() {
+      const u = getActiveUser();
+      return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+    }
+
+    function filterRequestsByUserScope(requests = []) {
+      const u = getActiveUser();
+      if (!u || isAdminRole()) return requests || [];
+      const uDiv = String(u.divisi_id || "").trim();
+      const uDept = String(u.departemen_id || "").trim();
+      return (requests || []).filter((rq) => {
+        const rDiv = String(rq.divisi_id || "").trim();
+        const rDept = String(rq.departemen_id || "").trim();
+        if (uDiv && rDiv !== uDiv) return false;
+        if (uDept && rDept !== uDept) return false;
+        return true;
+      });
+    }
+
+    function showFlash(msg) {
+      const box = document.getElementById("flash-box");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+
+    function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
+      const allDeps = (masters.departemen || []).map((dep) => ({
+        id: dep.id,
+        label: dep.nama_departemen,
+        parent_id: dep.divisi_id
+      }));
+      dEl.innerHTML = `<option value="">${prefix}Divisi</option>` +
+        (masters.divisi || []).map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
+      dEl.onchange = () => populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
+      populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
+    }
+
+    function setupQrCascades(masters) {
+      const sets = [
+        ["req-divisi", "req-departemen", "req-plant", "req-gedung", "req-line", "req-lokasi", "-- Pilih "],
+        ["edit-req-divisi", "edit-req-departemen", "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi", "-- Pilih "]
+      ];
+      sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
+        bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
+        bindFacilityCascade(
+          document.getElementById(pId),
+          document.getElementById(gId),
+          document.getElementById(lnId),
+          document.getElementById(lId),
+          masters,
+          pfx
+        );
+      });
+      cascadesInitialized = true;
+    }
+
+    function updateSelectedCounter() {
+      document.getElementById("selected-item-count").textContent = SELECTED_ITEMS.size;
+    }
+
+    function onToggleItemCheck(recId, checked) {
+      const key = String(recId);
+      const qtyInput = document.getElementById("qr-qty-" + key);
+      const qty = Math.max(1, parseInt(qtyInput && qtyInput.value, 10) || 1);
+      if (checked) {
+        SELECTED_ITEMS.set(key, qty);
+      } else {
+        SELECTED_ITEMS.delete(key);
+      }
+      updateSelectedCounter();
+    }
+
+    function onChangeItemQty(recId, val) {
+      const key = String(recId);
+      const qty = Math.max(1, parseInt(val, 10) || 1);
+      if (SELECTED_ITEMS.has(key)) {
+        SELECTED_ITEMS.set(key, qty);
+      }
+    }
+
+    function toggleAllQrChecks(masterChk) {
+      document.querySelectorAll(".chk-qr-item").forEach((chk) => {
+        chk.checked = masterChk.checked;
+        onToggleItemCheck(chk.value, masterChk.checked);
+      });
+    }
+
+    function renderItemPicker() {
+      const q = (document.getElementById("qr-item-search").value || "").trim().toLowerCase();
+      const tbody = document.getElementById("tbody-qr-items");
+      const list = (ALL_RECORDS || []).filter((r) => {
+        if (!q) return true;
+        const hay = [r.nama_bahan, r.kode_produk, r.supplier, r.kata_sinyal].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8">Tidak ada item SDS yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((r) => {
+        const key = String(r.id);
+        const isChecked = SELECTED_ITEMS.has(key);
+        const qtyVal = isChecked ? SELECTED_ITEMS.get(key) : 1;
+        const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
+
+        return `
+          <tr>
+            <td><input type="checkbox" class="chk-qr-item" value="${escapeHtml(key)}" ${isChecked ? "checked" : ""} onchange="onToggleItemCheck('${escapeHtml(key)}', this.checked)" /></td>
+            <td>${escapeHtml(r.id)}</td>
+            <td><strong>${escapeHtml(r.nama_bahan || "-")}</strong></td>
+            <td>${escapeHtml(r.kode_produk || "-")}</td>
+            <td>${escapeHtml(r.supplier || "-")}</td>
+            <td>${escapeHtml(r.kata_sinyal || "-")}</td>
+            <td>${escapeHtml(facText)}</td>
+            <td><input type="number" id="qr-qty-${escapeHtml(key)}" min="1" value="${qtyVal}" style="width:72px;" onchange="onChangeItemQty('${escapeHtml(key)}', this.value)" /></td>
+          </tr>
+        `;
+      }).join("");
+
+      updateSelectedCounter();
+    }
+
+    function renderQrBoxesInContainer(rootEl) {
+      const boxes = rootEl.querySelectorAll(".qr-box[data-qr]");
+      boxes.forEach((box) => {
+        const text = String(box.dataset.qr || "").trim();
+        box.innerHTML = "";
+        if (!text) {
+          box.innerHTML = `<span class="muted">Token QR kosong</span>`;
+          return;
+        }
+        if (typeof QRCode === "function") {
+          try {
+            new QRCode(box, {
+              text: text,
+              width: 140,
+              height: 140,
+              correctLevel: QRCode.CorrectLevel.M
+            });
+            return;
+          } catch (_) {}
+        }
+        const img = document.createElement("img");
+        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=" + encodeURIComponent(text);
+        img.alt = "QR Code";
+        img.onerror = () => {
+          box.innerHTML = `<span class="muted">${escapeHtml(text)}</span>`;
+        };
+        box.appendChild(img);
+      });
+    }
+
+    function renderRequests() {
+      const canDelete = isAdminRole();
+      const visibleRequests = filterRequestsByUserScope(REQUESTS);
+      document.getElementById("req-list-count").textContent = visibleRequests.length;
+      const wrap = document.getElementById("requests-wrap");
+
+      if (!visibleRequests.length) {
+        wrap.innerHTML = `<p class="muted">Belum ada Request SDS / QR Code untuk divisi/departemen Anda.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = visibleRequests.map((rq) => {
+        const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
+        const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
+        const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
+
+        const itemsHtml = (rq.req_items || []).map((it) => {
+          const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
+          return `
+            <div class="qr-card">
+              <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
+              <div class="qr-meta">
+                <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
+                Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
+                Token: ${escapeHtml(it.item_qr_token)}<br/>
+                ${it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
+              </div>
+            </div>`;
+        }).join("");
+
+        const editReqBtn = `<button type="button" class="btn btn-green" onclick="openEditRequestModal(${rq.id})">Edit</button>`;
+        const delReqBtn = canDelete
+          ? `<button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>`
+          : "";
+
+        return `
+          <div class="card" style="background:#f8fcff; margin-bottom:12px;">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
+                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
+                <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
+              </div>
+              <div class="inline no-print">
+                ${editReqBtn}
+                ${rq.scan_url ? `<a href="${escapeHtml(rq.scan_url)}" target="_blank" rel="noopener" class="btn">Scan Request</a>` : ""}
+                ${delReqBtn}
+              </div>
+            </div>
+            <div class="qr-grid">
+              <div class="qr-card">
+                <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
+                <div class="qr-meta">
+                  <strong>QR REQUEST</strong><br/>
+                  ${escapeHtml(rq.request_code)}<br/>
+                  Token: ${escapeHtml(rq.qr_token)}
+                </div>
+              </div>
+              ${itemsHtml}
+            </div>
+          </div>`;
+      }).join("");
+
+      renderQrBoxesInContainer(wrap);
+    }
+
+    function setEditCascadeValues(rq) {
+      const dEl = document.getElementById("edit-req-divisi");
+      const depEl = document.getElementById("edit-req-departemen");
+      const pEl = document.getElementById("edit-req-plant");
+      const gEl = document.getElementById("edit-req-gedung");
+      const lnEl = document.getElementById("edit-req-line");
+      const lEl = document.getElementById("edit-req-lokasi");
+
+      dEl.value = rq.divisi_id || "";
+      dEl.dispatchEvent(new Event("change"));
+      depEl.value = rq.departemen_id || "";
+
+      pEl.value = rq.plant_id || "";
+      pEl.dispatchEvent(new Event("change"));
+      gEl.value = rq.gedung_id || "";
+      gEl.dispatchEvent(new Event("change"));
+      lnEl.value = rq.line_id || "";
+      lnEl.dispatchEvent(new Event("change"));
+      lEl.value = rq.lokasi_id || "";
+    }
+
+    function addEditRequestItemRow(recordId = "", qty = 1, itemQrToken = "") {
+      const wrap = document.getElementById("edit-req-items-wrap");
+      const optionsHtml = ['<option value="">-- Pilih Bahan SDS --</option>'].concat(
+        (ALL_RECORDS || []).map((r) => {
+          const lbl = `${r.nama_bahan || "-"} (${r.kode_produk || "-"})`;
+          const sel = String(r.id) === String(recordId) ? " selected" : "";
+          return `<option value="${escapeHtml(r.id)}"${sel}>${escapeHtml(lbl)}</option>`;
+        })
+      ).join("");
+
+      const row = document.createElement("div");
+      row.className = "edit-item-row";
+      row.dataset.qrToken = itemQrToken || "";
+      row.innerHTML = `
+        <select class="edit-item-record" style="flex:1; min-width:220px;">${optionsHtml}</select>
+        <input type="number" class="edit-item-qty" min="1" value="${Math.max(1, parseInt(qty, 10) || 1)}" style="width:80px;" />
+        <button type="button" class="btn btn-red" onclick="this.parentElement.remove()">Hapus</button>
+      `;
+      wrap.appendChild(row);
+    }
+
+    function openEditRequestModal(requestId) {
+      const rq = REQUESTS.find((r) => String(r.id) === String(requestId));
+      if (!rq) {
+        showFlash("Data Request SDS tidak ditemukan.");
+        return;
+      }
+      if (!cascadesInitialized) setupQrCascades(MASTERS);
+
+      document.getElementById("edit-req-id").value = rq.id;
+      document.getElementById("edit-req-title").textContent = `Edit Request SDS - ${rq.request_code || rq.id}`;
+
+      const statusSel = document.getElementById("edit-req-status");
+      const curStatus = rq.status || "Submitted";
+      if (!Array.from(statusSel.options).some((o) => o.value === curStatus)) {
+        const opt = document.createElement("option");
+        opt.value = curStatus;
+        opt.textContent = curStatus;
+        statusSel.appendChild(opt);
+      }
+      statusSel.value = curStatus;
+
+      setEditCascadeValues(rq);
+      document.getElementById("edit-req-catatan").value = rq.catatan || "";
+
+      const itemsWrap = document.getElementById("edit-req-items-wrap");
+      itemsWrap.innerHTML = "";
+      const items = Array.isArray(rq.req_items) ? rq.req_items : [];
+      if (items.length) {
+        items.forEach((it) => addEditRequestItemRow(it.record_id, it.qty_requested, it.item_qr_token));
+      } else {
+        addEditRequestItemRow("", 1, "");
+      }
+
+      document.getElementById("edit-req-modal").style.display = "flex";
+    }
+
+    function closeEditRequestModal() {
+      document.getElementById("edit-req-modal").style.display = "none";
+    }
+
+    async function submitEditRequest(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btn-save-edit-req");
+      const reqId = document.getElementById("edit-req-id").value;
+      const itemRows = Array.from(document.querySelectorAll("#edit-req-items-wrap .edit-item-row"));
+
+      const items = itemRows
+        .map((row) => ({
+          record_id: row.querySelector(".edit-item-record").value,
+          qty: Math.max(1, parseInt(row.querySelector(".edit-item-qty").value, 10) || 1),
+          item_qr_token: row.dataset.qrToken || ""
+        }))
+        .filter((it) => it.record_id);
+
+      if (!items.length) {
+        showFlash("Pilih minimal 1 item SDS pada Request SDS.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        const res = await callApi("update_request", {
+          id: reqId,
+          status: document.getElementById("edit-req-status").value,
+          divisi_id: document.getElementById("edit-req-divisi").value,
+          departemen_id: document.getElementById("edit-req-departemen").value,
+          plant_id: document.getElementById("edit-req-plant").value,
+          gedung_id: document.getElementById("edit-req-gedung").value,
+          line_id: document.getElementById("edit-req-line").value,
+          lokasi_id: document.getElementById("edit-req-lokasi").value,
+          catatan: document.getElementById("edit-req-catatan").value.trim(),
+          items
+        }, "POST");
+        if (res.message) showFlash(res.message);
+        if (res.ok) {
+          closeEditRequestModal();
+          await loadQrData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Perubahan";
+      }
+    }
+
+    async function deleteRequest(id) {
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh menghapus Request SDS.");
+        return;
+      }
+      if (!confirm("Hapus Request SDS #" + id + "?")) return;
+      const res = await callApi("delete_request", { id }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) loadQrData();
+    }
+
+    document.getElementById("form-generate-qr").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!SELECTED_ITEMS.size) {
+        showFlash("Centang minimal satu item SDS pada tabel di atas untuk membuat QR.");
+        return;
+      }
+
+      const items = Array.from(SELECTED_ITEMS.entries()).map(([record_id, qty]) => ({
+        record_id,
+        qty: Math.max(1, parseInt(qty, 10) || 1)
+      }));
+
+      const res = await callApi("create_request", {
+        items,
+        divisi_id: document.getElementById("req-divisi").value,
+        departemen_id: document.getElementById("req-departemen").value,
+        plant_id: document.getElementById("req-plant").value,
+        gedung_id: document.getElementById("req-gedung").value,
+        line_id: document.getElementById("req-line").value,
+        lokasi_id: document.getElementById("req-lokasi").value,
+        catatan: document.getElementById("req-catatan").value
+      }, "POST");
+
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
+        SELECTED_ITEMS.clear();
+        document.getElementById("chk-all-qr").checked = false;
+        document.getElementById("req-catatan").value = "";
+        await loadQrData();
+      }
+    });
+
+    async function loadQrData() {
+      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
+      if (cached && !cascadesInitialized) {
+        MASTERS = cached;
+        setupQrCascades(MASTERS);
+      }
+
+      const res = await callApi("bootstrap", {}, "GET");
+      if (!res.ok) {
+        showFlash(res.message || "Gagal memuat data Generate QR.");
+        return;
+      }
+      MASTERS = res.masters || MASTERS;
+      if (typeof setCachedMasters === "function" && res.masters) {
+        setCachedMasters(res.masters);
+      }
+      ALL_RECORDS = res.all_records || res.records || [];
+      REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
+      if (!cascadesInitialized) {
+        setupQrCascades(MASTERS);
+      }
+      renderItemPicker();
+      renderRequests();
+    }
+
+    loadQrData();
+  </script>
+</body>
+</html>
