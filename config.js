@@ -125,6 +125,7 @@ function renderTopbar(activePage) {
       </a>
       <nav class="nav-links">
         <a href="./index.html" class="${activePage === "index" ? "active" : ""}">Data &amp; Request SDS</a>
+        <a href="./generate_qr.html" class="${activePage === "generate_qr" ? "active" : ""}">Generate QR</a>
         <a href="./dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">Dashboard</a>
         <a href="./report.html" class="${activePage === "report" ? "active" : ""}">Laporan</a>
         ${isAdmin ? `<a href="./master_org.html" class="${activePage === "master_org" ? "active" : ""}">Master Org &amp; Facility</a>` : ""}
