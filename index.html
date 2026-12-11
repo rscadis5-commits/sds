@@ -4,7 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -40,63 +39,13 @@
     .btn-gray:hover { background: #38bdf8; color: #ffffff; }
     .muted { color: #0284c7; font-size: 12px; }
     .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input[type="text"], input[type="number"], input[type="file"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    select, input[type="text"], input[type="file"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
     .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
-    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
-    .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
-    .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 148px; height: 148px; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
-    .qr-box img, .qr-box canvas { max-width: 140px; max-height: 140px; width: auto; height: auto; }
-    .qr-meta { font-size: 11px; color: #0c4a6e; margin-top: 6px; line-height: 1.4; word-break: break-all; }
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(12, 74, 110, 0.45);
-      z-index: 2000;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-    .modal-box {
-      background: #ffffff;
-      border: 1px solid #bae6fd;
-      border-radius: 10px;
-      width: 100%;
-      max-width: 720px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 18px;
-      box-shadow: 0 12px 30px rgba(3, 105, 161, 0.2);
-    }
-    .modal-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .modal-field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 4px;
-      color: #0c4a6e;
-    }
-    .modal-field select, .modal-field input[type="text"] {
-      width: 100%;
-      box-sizing: border-box;
-    }
-    .edit-item-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
     @media print {
-      .topbar, .no-print, .modal-backdrop { display: none !important; }
+      .topbar, .no-print { display: none !important; }
       body { background: #fff; }
       .card { border: 0; padding: 0; }
     }
@@ -162,13 +111,13 @@
           <select id="f-lokasi"></select>
           <button type="submit" class="btn">Filter</button>
           <button type="button" class="btn btn-gray" onclick="resetSdsFilter()">Reset</button>
+          <a href="./generate_qr.html" class="btn btn-green">Ke Menu Generate QR</a>
         </form>
       </div>
 
       <table>
         <thead>
           <tr>
-            <th class="no-print" style="width:40px;"><input type="checkbox" id="chk-all" onclick="toggleAllChecks(this)" /></th>
             <th>ID</th>
             <th>Nama Bahan</th>
             <th>Kode Produk</th>
@@ -183,98 +132,7 @@
         <tbody id="tbody-records"></tbody>
       </table>
     </div>
-
-    <!-- 3. BUAT REQUEST SDS & QR CODE -->
-    <div class="card no-print">
-      <h3>Buat Request SDS (Dari Item SDS Terpilih)</h3>
-      <form id="form-create-req" class="inline">
-        <select id="req-divisi"></select>
-        <select id="req-departemen"></select>
-        <select id="req-plant"></select>
-        <select id="req-gedung"></select>
-        <select id="req-line"></select>
-        <select id="req-lokasi"></select>
-        <input type="text" id="req-catatan" placeholder="Catatan permintaan..." style="width:220px;" />
-        <button type="submit" class="btn btn-green">Submit Request SDS</button>
-      </form>
-    </div>
-
-    <!-- 4. DAFTAR REQUEST SDS & QR -->
-    <div class="card">
-      <div class="inline" style="justify-content:space-between;">
-        <h3 style="margin:0;">Daftar Request SDS &amp; QR Code</h3>
-        <button type="button" class="btn btn-gray no-print" onclick="window.print()">Print QR / Halaman</button>
-      </div>
-      <div id="requests-wrap" style="margin-top:10px;"></div>
-    </div>
   </main>
-
-  <!-- MODAL EDIT REQUEST SDS -->
-  <div id="edit-req-modal" class="modal-backdrop no-print" onclick="if(event.target===this) closeEditRequestModal()">
-    <div class="modal-box">
-      <div class="inline" style="justify-content:space-between; margin-bottom:12px;">
-        <h3 id="edit-req-title" style="margin:0;">Edit Request SDS</h3>
-        <button type="button" class="btn btn-gray" onclick="closeEditRequestModal()">Tutup</button>
-      </div>
-
-      <form id="form-edit-request" onsubmit="submitEditRequest(event)">
-        <input type="hidden" id="edit-req-id" />
-
-        <div class="modal-grid">
-          <div class="modal-field">
-            <label for="edit-req-status">Status</label>
-            <select id="edit-req-status">
-              <option value="Submitted">Submitted</option>
-              <option value="Approved">Approved</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-divisi">Divisi</label>
-            <select id="edit-req-divisi"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-departemen">Departemen</label>
-            <select id="edit-req-departemen"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-plant">Plant</label>
-            <select id="edit-req-plant"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-gedung">Gedung</label>
-            <select id="edit-req-gedung"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-line">Line</label>
-            <select id="edit-req-line"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-lokasi">Lokasi</label>
-            <select id="edit-req-lokasi"></select>
-          </div>
-          <div class="modal-field">
-            <label for="edit-req-catatan">Catatan</label>
-            <input type="text" id="edit-req-catatan" placeholder="Catatan permintaan..." />
-          </div>
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <div class="inline" style="justify-content:space-between; margin-bottom:8px;">
-            <strong style="font-size:13px;">Item SDS dalam Request</strong>
-            <button type="button" class="btn btn-gray" onclick="addEditRequestItemRow('', 1, '')">+ Tambah Item</button>
-          </div>
-          <div id="edit-req-items-wrap"></div>
-        </div>
-
-        <div class="inline" style="justify-content:flex-end;">
-          <button type="button" class="btn btn-gray" onclick="closeEditRequestModal()">Batal</button>
-          <button type="submit" id="btn-save-edit-req" class="btn btn-green">Simpan Perubahan</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <script src="./config.js"></script>
   <script>
@@ -282,9 +140,7 @@
     document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
 
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
-    let ALL_RECORDS = [];
     let RECORDS = [];
-    let REQUESTS = [];
     let cascadesInitialized = false;
 
     function getActiveUser() {
@@ -300,20 +156,6 @@
       const uploadCard = document.getElementById("card-upload-import");
       if (!uploadCard) return;
       uploadCard.style.display = isAdminRole() ? "" : "none";
-    }
-
-    function filterRequestsByUserScope(requests = []) {
-      const u = getActiveUser();
-      if (!u || isAdminRole()) return requests || [];
-      const uDiv = String(u.divisi_id || "").trim();
-      const uDept = String(u.departemen_id || "").trim();
-      return (requests || []).filter((rq) => {
-        const rDiv = String(rq.divisi_id || "").trim();
-        const rDept = String(rq.departemen_id || "").trim();
-        if (uDiv && rDiv !== uDiv) return false;
-        if (uDept && rDept !== uDept) return false;
-        return true;
-      });
     }
 
     function showFlash(msg) {
@@ -334,9 +176,7 @@
       const sets = [
         ["pdf-divisi", "pdf-departemen", "pdf-plant", "pdf-gedung", "pdf-line", "pdf-lokasi", "-- Pilih "],
         ["imp-divisi", "imp-departemen", "imp-plant", "imp-gedung", "imp-line", "imp-lokasi", "-- Pilih "],
-        ["req-divisi", "req-departemen", "req-plant", "req-gedung", "req-line", "req-lokasi", "-- Pilih "],
-        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "],
-        ["edit-req-divisi", "edit-req-departemen", "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi", "-- Pilih "]
+        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "]
       ];
       sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
         bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
@@ -352,174 +192,12 @@
       cascadesInitialized = true;
     }
 
-    function setEditCascadeValues(rq) {
-      const dEl = document.getElementById("edit-req-divisi");
-      const depEl = document.getElementById("edit-req-departemen");
-      const pEl = document.getElementById("edit-req-plant");
-      const gEl = document.getElementById("edit-req-gedung");
-      const lnEl = document.getElementById("edit-req-line");
-      const lEl = document.getElementById("edit-req-lokasi");
-
-      dEl.value = rq.divisi_id || "";
-      dEl.dispatchEvent(new Event("change"));
-      depEl.value = rq.departemen_id || "";
-
-      pEl.value = rq.plant_id || "";
-      pEl.dispatchEvent(new Event("change"));
-      gEl.value = rq.gedung_id || "";
-      gEl.dispatchEvent(new Event("change"));
-      lnEl.value = rq.line_id || "";
-      lnEl.dispatchEvent(new Event("change"));
-      lEl.value = rq.lokasi_id || "";
-    }
-
-    function addEditRequestItemRow(recordId = "", qty = 1, itemQrToken = "") {
-      const wrap = document.getElementById("edit-req-items-wrap");
-      const sourceList = ALL_RECORDS.length ? ALL_RECORDS : RECORDS;
-      const optionsHtml = ['<option value="">-- Pilih Bahan SDS --</option>'].concat(
-        sourceList.map((r) => {
-          const lbl = `${r.nama_bahan || "-"} (${r.kode_produk || "-"})`;
-          const sel = String(r.id) === String(recordId) ? " selected" : "";
-          return `<option value="${escapeHtml(r.id)}"${sel}>${escapeHtml(lbl)}</option>`;
-        })
-      ).join("");
-
-      const row = document.createElement("div");
-      row.className = "edit-item-row";
-      row.dataset.qrToken = itemQrToken || "";
-      row.innerHTML = `
-        <select class="edit-item-record" style="flex:1; min-width:220px;">${optionsHtml}</select>
-        <input type="number" class="edit-item-qty" min="1" value="${Math.max(1, parseInt(qty, 10) || 1)}" style="width:80px;" />
-        <button type="button" class="btn btn-red" onclick="this.parentElement.remove()">Hapus</button>
-      `;
-      wrap.appendChild(row);
-    }
-
-    function openEditRequestModal(requestId) {
-      const rq = REQUESTS.find((r) => String(r.id) === String(requestId));
-      if (!rq) {
-        showFlash("Data Request SDS tidak ditemukan.");
-        return;
-      }
-
-      if (!cascadesInitialized) {
-        setupAllCascades(MASTERS);
-      }
-      document.getElementById("edit-req-id").value = rq.id;
-      document.getElementById("edit-req-title").textContent = `Edit Request SDS - ${rq.request_code || rq.id}`;
-
-      const statusSel = document.getElementById("edit-req-status");
-      const curStatus = rq.status || "Submitted";
-      if (!Array.from(statusSel.options).some((o) => o.value === curStatus)) {
-        const opt = document.createElement("option");
-        opt.value = curStatus;
-        opt.textContent = curStatus;
-        statusSel.appendChild(opt);
-      }
-      statusSel.value = curStatus;
-
-      setEditCascadeValues(rq);
-      document.getElementById("edit-req-catatan").value = rq.catatan || "";
-
-      const itemsWrap = document.getElementById("edit-req-items-wrap");
-      itemsWrap.innerHTML = "";
-      const items = Array.isArray(rq.req_items) ? rq.req_items : [];
-      if (items.length) {
-        items.forEach((it) => addEditRequestItemRow(it.record_id, it.qty_requested, it.item_qr_token));
-      } else {
-        addEditRequestItemRow("", 1, "");
-      }
-
-      document.getElementById("edit-req-modal").style.display = "flex";
-    }
-
-    function closeEditRequestModal() {
-      document.getElementById("edit-req-modal").style.display = "none";
-    }
-
-    async function submitEditRequest(e) {
-      e.preventDefault();
-      const btn = document.getElementById("btn-save-edit-req");
-      const reqId = document.getElementById("edit-req-id").value;
-      const itemRows = Array.from(document.querySelectorAll("#edit-req-items-wrap .edit-item-row"));
-
-      const items = itemRows
-        .map((row) => ({
-          record_id: row.querySelector(".edit-item-record").value,
-          qty: Math.max(1, parseInt(row.querySelector(".edit-item-qty").value, 10) || 1),
-          item_qr_token: row.dataset.qrToken || ""
-        }))
-        .filter((it) => it.record_id);
-
-      if (!items.length) {
-        showFlash("Pilih minimal 1 item SDS pada Request SDS.");
-        return;
-      }
-
-      const payload = {
-        id: reqId,
-        status: document.getElementById("edit-req-status").value,
-        divisi_id: document.getElementById("edit-req-divisi").value,
-        departemen_id: document.getElementById("edit-req-departemen").value,
-        plant_id: document.getElementById("edit-req-plant").value,
-        gedung_id: document.getElementById("edit-req-gedung").value,
-        line_id: document.getElementById("edit-req-line").value,
-        lokasi_id: document.getElementById("edit-req-lokasi").value,
-        catatan: document.getElementById("edit-req-catatan").value.trim(),
-        items
-      };
-
-      btn.disabled = true;
-      btn.textContent = "Menyimpan...";
-      try {
-        const res = await callApi("update_request", payload, "POST");
-        if (res.message) showFlash(res.message);
-        if (res.ok) {
-          closeEditRequestModal();
-          await loadBootstrap();
-        }
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Simpan Perubahan";
-      }
-    }
-
-    function renderQrBoxesInContainer(rootEl) {
-      const boxes = rootEl.querySelectorAll(".qr-box[data-qr]");
-      boxes.forEach((box) => {
-        const text = String(box.dataset.qr || "").trim();
-        box.innerHTML = "";
-        if (!text) {
-          box.innerHTML = `<span class="muted">Token QR kosong</span>`;
-          return;
-        }
-        if (typeof QRCode === "function") {
-          try {
-            new QRCode(box, {
-              text: text,
-              width: 140,
-              height: 140,
-              correctLevel: QRCode.CorrectLevel.M
-            });
-            return;
-          } catch (_) {}
-        }
-        const img = document.createElement("img");
-        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=" + encodeURIComponent(text);
-        img.alt = "QR Code";
-        img.onerror = () => {
-          box.innerHTML = `<span class="muted">${escapeHtml(text)}</span>`;
-        };
-        box.appendChild(img);
-      });
-    }
-
     function renderRecords() {
       const canDelete = isAdminRole();
       document.getElementById("rec-count").textContent = RECORDS.length;
       const tbody = document.getElementById("tbody-records");
       if (!RECORDS.length) {
-        tbody.innerHTML = `<tr><td colspan="10">Tidak ada data SDS yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9">Tidak ada data SDS yang cocok.</td></tr>`;
         return;
       }
 
@@ -535,7 +213,6 @@
 
         return `
           <tr>
-            <td class="no-print"><input type="checkbox" class="chk-rec" value="${r.id}" /></td>
             <td>${r.id}</td>
             <td><strong>${escapeHtml(r.nama_bahan || "-")}</strong></td>
             <td>${escapeHtml(r.kode_produk || "-")}</td>
@@ -547,70 +224,6 @@
             <td class="no-print">${delBtn}</td>
           </tr>`;
       }).join("");
-    }
-
-    function renderRequests() {
-      const canDelete = isAdminRole();
-      const visibleRequests = filterRequestsByUserScope(REQUESTS);
-      const wrap = document.getElementById("requests-wrap");
-      if (!visibleRequests.length) {
-        wrap.innerHTML = `<p class="muted">Belum ada Request SDS untuk divisi/departemen Anda.</p>`;
-        return;
-      }
-
-      wrap.innerHTML = visibleRequests.map((rq) => {
-        const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
-        const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
-        const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
-
-        const itemsHtml = (rq.req_items || []).map((it) => {
-          const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
-          return `
-            <div class="qr-card">
-              <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
-              <div class="qr-meta">
-                <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
-                Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
-                Token: ${escapeHtml(it.item_qr_token)}<br/>
-                ${it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
-              </div>
-            </div>`;
-        }).join("");
-
-        const editReqBtn = `<button type="button" class="btn btn-green" onclick="openEditRequestModal(${rq.id})">Edit</button>`;
-        const delReqBtn = canDelete
-          ? `<button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>`
-          : "";
-
-        return `
-          <div class="card" style="background:#f8fcff; margin-bottom:12px;">
-            <div class="inline" style="justify-content:space-between;">
-              <div>
-                <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
-                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
-                <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
-              </div>
-              <div class="inline no-print">
-                ${editReqBtn}
-                ${rq.scan_url ? `<a href="${escapeHtml(rq.scan_url)}" target="_blank" rel="noopener" class="btn">Scan Request</a>` : ""}
-                ${delReqBtn}
-              </div>
-            </div>
-            <div class="qr-grid">
-              <div class="qr-card">
-                <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
-                <div class="qr-meta">
-                  <strong>QR REQUEST</strong><br/>
-                  ${escapeHtml(rq.request_code)}<br/>
-                  Token: ${escapeHtml(rq.qr_token)}
-                </div>
-              </div>
-              ${itemsHtml}
-            </div>
-          </div>`;
-      }).join("");
-
-      renderQrBoxesInContainer(wrap);
     }
 
     function getCurrentFilters() {
@@ -643,18 +256,11 @@
       if (typeof setCachedMasters === "function" && res.masters) {
         setCachedMasters(res.masters);
       }
-      ALL_RECORDS = res.all_records || res.records || [];
       RECORDS = res.records || [];
-      REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupAllCascades(MASTERS);
       }
       renderRecords();
-      renderRequests();
-    }
-
-    function toggleAllChecks(masterChk) {
-      document.querySelectorAll(".chk-rec").forEach((c) => { c.checked = masterChk.checked; });
     }
 
     function resetSdsFilter() {
@@ -882,30 +488,6 @@
       loadBootstrap();
     });
 
-    document.getElementById("form-create-req").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const selectedIds = Array.from(document.querySelectorAll(".chk-rec:checked")).map((c) => c.value);
-      if (!selectedIds.length) {
-        showFlash("Centang minimal satu item SDS pada tabel di atas.");
-        return;
-      }
-      const res = await callApi("create_request", {
-        items: selectedIds.map((id) => ({ record_id: id, qty: 1 })),
-        divisi_id: document.getElementById("req-divisi").value,
-        departemen_id: document.getElementById("req-departemen").value,
-        plant_id: document.getElementById("req-plant").value,
-        gedung_id: document.getElementById("req-gedung").value,
-        line_id: document.getElementById("req-line").value,
-        lokasi_id: document.getElementById("req-lokasi").value,
-        catatan: document.getElementById("req-catatan").value
-      }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) {
-        document.getElementById("req-catatan").value = "";
-        loadBootstrap();
-      }
-    });
-
     async function deleteRecord(id) {
       if (!isAdminRole()) {
         showFlash("Akses ditolak. Hanya Admin yang boleh menghapus data SDS.");
@@ -913,17 +495,6 @@
       }
       if (!confirm("Hapus data SDS #" + id + "?")) return;
       const res = await callApi("delete_record", { id }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) loadBootstrap();
-    }
-
-    async function deleteRequest(id) {
-      if (!isAdminRole()) {
-        showFlash("Akses ditolak. Hanya Admin yang boleh menghapus Request SDS.");
-        return;
-      }
-      if (!confirm("Hapus Request SDS #" + id + "?")) return;
-      const res = await callApi("delete_request", { id }, "POST");
       if (res.message) showFlash(res.message);
       if (res.ok) loadBootstrap();
     }
