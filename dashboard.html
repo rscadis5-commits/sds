@@ -323,6 +323,7 @@
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
     let REQUESTS = [];
+    let cascadesInitialized = false;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -383,6 +384,7 @@
         masters,
         "Semua "
       );
+      cascadesInitialized = true;
     }
 
     function buildCombinedItemAndRequestRows(records = [], requests = [], sourceMode = "combined") {
@@ -639,19 +641,26 @@
         .join("");
     }
 
-    let cascadesInitialized = false;
     async function loadDashboardData() {
+      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
+      if (cached && !cascadesInitialized) {
+        MASTERS = cached;
+        setupDashboardCascades(MASTERS);
+      }
+
       const res = await callApi("bootstrap", {}, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data dashboard.");
         return;
       }
       MASTERS = res.masters || MASTERS;
+      if (typeof setCachedMasters === "function" && res.masters) {
+        setCachedMasters(res.masters);
+      }
       RECORDS = res.records || [];
       REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupDashboardCascades(MASTERS);
-        cascadesInitialized = true;
       }
       renderDashboard();
     }
