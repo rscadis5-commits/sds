@@ -204,6 +204,12 @@
     }
 
     async function loadUsers() {
+      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
+      if (cached) {
+        MASTERS = cached;
+        initCreateCascade();
+      }
+
       const res = await callApi("users_list", {}, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data user.");
