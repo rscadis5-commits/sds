@@ -299,9 +299,16 @@
     }
 
     async function loadMasters() {
+      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
+      if (cached) {
+        M = cached;
+        renderAllTables();
+      }
+
       const res = await callApi("master_org", { sub_action: "get" }, "POST");
       if (res.ok && res.masters) {
         M = res.masters;
+        if (typeof clearCachedMasters === "function") clearCachedMasters();
         renderAllTables();
       } else if (res.message) {
         showFlash(res.message);
@@ -309,6 +316,7 @@
     }
 
     async function postMaster(payload) {
+      if (typeof clearCachedMasters === "function") clearCachedMasters();
       const res = await callApi("master_org", payload, "POST");
       if (res.message) showFlash(res.message);
       if (res.ok && res.masters) {
