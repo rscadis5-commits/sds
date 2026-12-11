@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="[https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js)"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -46,7 +47,8 @@
     .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
     .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
     .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
-    .qr-card img { width: 140px; height: 140px; object-fit: contain; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
+    .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 148px; height: 148px; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
+    .qr-box img, .qr-box canvas { max-width: 140px; max-height: 140px; width: auto; height: auto; }
     .qr-meta { font-size: 11px; color: #0c4a6e; margin-top: 6px; line-height: 1.4; word-break: break-all; }
     .modal-backdrop {
       display: none;
@@ -482,8 +484,34 @@
       }
     }
 
-    function qrImageUrl(payloadText) {
-      return "[https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=](https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=)" + encodeURIComponent(payloadText);
+    function renderQrBoxesInContainer(rootEl) {
+      const boxes = rootEl.querySelectorAll(".qr-box[data-qr]");
+      boxes.forEach((box) => {
+        const text = String(box.dataset.qr || "").trim();
+        box.innerHTML = "";
+        if (!text) {
+          box.innerHTML = `<span class="muted">Token QR kosong</span>`;
+          return;
+        }
+        if (typeof QRCode === "function") {
+          try {
+            new QRCode(box, {
+              text: text,
+              width: 140,
+              height: 140,
+              correctLevel: QRCode.CorrectLevel.M
+            });
+            return;
+          } catch (_) {}
+        }
+        const img = document.createElement("img");
+        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=" + encodeURIComponent(text);
+        img.alt = "QR Code";
+        img.onerror = () => {
+          box.innerHTML = `<span class="muted">${escapeHtml(text)}</span>`;
+        };
+        box.appendChild(img);
+      });
     }
 
     function renderRecords() {
@@ -533,16 +561,21 @@
       wrap.innerHTML = visibleRequests.map((rq) => {
         const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
         const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
-        const itemsHtml = (rq.req_items || []).map((it) => `
-          <div class="qr-card">
-            <img src="${qrImageUrl(it.qr_payload)}" alt="QR Item ${escapeHtml(it.item_qr_token)}" />
-            <div class="qr-meta">
-              <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
-              Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
-              Token: ${escapeHtml(it.item_qr_token)}<br/>
-              <a href="${escapeHtml(it.scan_url)}" target="_blank">Buka Scan Item</a>
-            </div>
-          </div>`).join("");
+        const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
+
+        const itemsHtml = (rq.req_items || []).map((it) => {
+          const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
+          return `
+            <div class="qr-card">
+              <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
+              <div class="qr-meta">
+                <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
+                Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
+                Token: ${escapeHtml(it.item_qr_token)}<br/>
+                ${it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
+              </div>
+            </div>`;
+        }).join("");
 
         const editReqBtn = `<button type="button" class="btn btn-green" onclick="openEditRequestModal(${rq.id})">Edit</button>`;
         const delReqBtn = canDelete
@@ -559,13 +592,13 @@
               </div>
               <div class="inline no-print">
                 ${editReqBtn}
-                <a href="${escapeHtml(rq.scan_url)}" target="_blank" class="btn">Scan Request</a>
+                ${rq.scan_url ? `<a href="${escapeHtml(rq.scan_url)}" target="_blank" rel="noopener" class="btn">Scan Request</a>` : ""}
                 ${delReqBtn}
               </div>
             </div>
             <div class="qr-grid">
               <div class="qr-card">
-                <img src="${qrImageUrl(rq.qr_payload)}" alt="QR Request ${escapeHtml(rq.request_code)}" />
+                <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
                 <div class="qr-meta">
                   <strong>QR REQUEST</strong><br/>
                   ${escapeHtml(rq.request_code)}<br/>
@@ -576,6 +609,8 @@
             </div>
           </div>`;
       }).join("");
+
+      renderQrBoxesInContainer(wrap);
     }
 
     function getCurrentFilters() {
