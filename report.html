@@ -281,6 +281,7 @@
     let RECORDS = [];
     let REQUESTS = [];
     let CURRENT_REPORT_ROWS = [];
+    let cascadesInitialized = false;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -341,6 +342,7 @@
         masters,
         "Semua "
       );
+      cascadesInitialized = true;
     }
 
     function buildCombinedItemAndRequestRows(records = [], requests = [], sourceMode = "combined") {
@@ -588,19 +590,26 @@
       URL.revokeObjectURL(url);
     }
 
-    let cascadesInitialized = false;
     async function loadReportData() {
+      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
+      if (cached && !cascadesInitialized) {
+        MASTERS = cached;
+        setupReportCascades(MASTERS);
+      }
+
       const res = await callApi("bootstrap", {}, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data laporan.");
         return;
       }
       MASTERS = res.masters || MASTERS;
+      if (typeof setCachedMasters === "function" && res.masters) {
+        setCachedMasters(res.masters);
+      }
       RECORDS = res.records || [];
       REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupReportCascades(MASTERS);
-        cascadesInitialized = true;
       }
       renderReport();
     }
