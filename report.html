@@ -136,6 +136,11 @@
       color: #0c4a6e;
       background: #f8fcff;
     }
+    select:disabled {
+      background: #e2e8f0;
+      color: #475569;
+      cursor: not-allowed;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -289,21 +294,65 @@
 
     function isAdminRole() {
       const u = getActiveUser();
-      return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+      const role = String((u && u.role) || "").trim().toLowerCase();
+      return role === "admin" || role.includes("admin");
     }
 
-    function filterRequestsByUserScope(requests = []) {
+    function filterByUserOrgScope(rows = []) {
       const u = getActiveUser();
-      if (!u || isAdminRole()) return requests || [];
+      if (!u || isAdminRole()) return rows || [];
       const uDiv = String(u.divisi_id || "").trim();
       const uDept = String(u.departemen_id || "").trim();
-      return (requests || []).filter((rq) => {
-        const rDiv = String(rq.divisi_id || "").trim();
-        const rDept = String(rq.departemen_id || "").trim();
+      return (rows || []).filter((row) => {
+        const rDiv = String(row.divisi_id || "").trim();
+        const rDept = String(row.departemen_id || "").trim();
         if (uDiv && rDiv !== uDiv) return false;
         if (uDept && rDept !== uDept) return false;
         return true;
       });
+    }
+
+    function applyReportOrgLock() {
+      const u = getActiveUser();
+      const dEl = document.getElementById("r-divisi");
+      const depEl = document.getElementById("r-departemen");
+      if (!dEl || !depEl) return;
+
+      if (!u || isAdminRole()) {
+        dEl.disabled = false;
+        depEl.disabled = false;
+        return;
+      }
+
+      const uDiv = String(u.divisi_id || "").trim();
+      const uDept = String(u.departemen_id || "").trim();
+
+      if (uDiv && Array.from(dEl.options).some((o) => String(o.value) === uDiv)) {
+        dEl.value = uDiv;
+        dEl.dispatchEvent(new Event("change"));
+      }
+      if (uDept && Array.from(depEl.options).some((o) => String(o.value) === uDept)) {
+        depEl.value = uDept;
+      }
+
+      dEl.disabled = true;
+      depEl.disabled = true;
+    }
+
+    function getEffectiveReportOrg() {
+      const u = getActiveUser();
+      const dEl = document.getElementById("r-divisi");
+      const depEl = document.getElementById("r-departemen");
+      if (u && !isAdminRole()) {
+        return {
+          divisi_id: String(u.divisi_id || "").trim(),
+          departemen_id: String(u.departemen_id || "").trim()
+        };
+      }
+      return {
+        divisi_id: dEl ? dEl.value : "",
+        departemen_id: depEl ? depEl.value : ""
+      };
     }
 
     function showFlash(msg) {
@@ -343,15 +392,17 @@
         "Semua "
       );
       cascadesInitialized = true;
+      applyReportOrgLock();
     }
 
     function buildCombinedItemAndRequestRows(records = [], requests = [], sourceMode = "combined") {
-      const scopedReqs = filterRequestsByUserScope(requests);
-      const recMap = new Map((records || []).map((r) => [String(r.id), r]));
+      const scopedRecords = filterByUserOrgScope(records);
+      const scopedReqs = filterByUserOrgScope(requests);
+      const recMap = new Map((scopedRecords || []).map((r) => [String(r.id), r]));
       const rows = [];
 
       if (sourceMode === "records" || sourceMode === "combined") {
-        (records || []).forEach((r) => {
+        (scopedRecords || []).forEach((r) => {
           rows.push({
             sumber_data: "Master Item",
             ref_id: r.id,
@@ -420,8 +471,9 @@
     function filterReportRows(rows) {
       const q = document.getElementById("r-q").value.trim().toLowerCase();
       const sig = document.getElementById("r-signal").value.trim().toLowerCase();
-      const divId = document.getElementById("r-divisi").value;
-      const depId = document.getElementById("r-departemen").value;
+      const org = getEffectiveReportOrg();
+      const divId = org.divisi_id;
+      const depId = org.departemen_id;
       const pltId = document.getElementById("r-plant").value;
       const gdgId = document.getElementById("r-gedung").value;
       const lnId = document.getElementById("r-line").value;
@@ -473,6 +525,7 @@
     }
 
     function renderReport() {
+      applyReportOrgLock();
       const modeEl = document.getElementById("r-sumber");
       const mode = modeEl ? modeEl.value : "combined";
       const combinedAll = buildCombinedItemAndRequestRows(RECORDS, REQUESTS, mode);
@@ -606,10 +659,12 @@
       if (typeof setCachedMasters === "function" && res.masters) {
         setCachedMasters(res.masters);
       }
-      RECORDS = res.records || [];
-      REQUESTS = filterRequestsByUserScope(res.sds_requests || []);
+      RECORDS = filterByUserOrgScope(res.records || []);
+      REQUESTS = filterByUserOrgScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupReportCascades(MASTERS);
+      } else {
+        applyReportOrgLock();
       }
       renderReport();
     }
