@@ -31,6 +31,7 @@
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-green { background: #16a34a; }
     .btn-green:hover { background: #15803d; }
     .btn-red { background: #dc2626; }
@@ -184,6 +185,23 @@
         </div>
       </div>
       <div id="requests-wrap" style="margin-top:10px;"></div>
+
+      <div class="inline no-print" style="justify-content:space-between; margin-top:12px;">
+        <div class="inline">
+          <label class="muted" for="qr-per-page">Tampilkan per halaman:</label>
+          <select id="qr-per-page" onchange="changeQrPageSize(this.value)">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="muted" id="qr-page-info"></span>
+        </div>
+        <div class="inline">
+          <button type="button" id="btn-qr-prev" class="btn btn-gray" onclick="goToQrPage(qrCurrentPage - 1)">Sebelumnya</button>
+          <button type="button" id="btn-qr-next" class="btn btn-gray" onclick="goToQrPage(qrCurrentPage + 1)">Berikutnya</button>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -282,6 +300,8 @@
     let REQUESTS = [];
     let cascadesInitialized = false;
     let DRAFT_ITEMS = [];
+    let qrPageSize = 10;
+    let qrCurrentPage = 1;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -731,16 +751,47 @@
 
     function renderRequests() {
       const visibleRequests = filterRequestsByUserScope(REQUESTS);
-      document.getElementById("req-list-count").textContent = visibleRequests.length;
+      const totalItems = visibleRequests.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / qrPageSize));
+      if (qrCurrentPage > totalPages) qrCurrentPage = totalPages;
+      if (qrCurrentPage < 1) qrCurrentPage = 1;
+
+      const startIdx = (qrCurrentPage - 1) * qrPageSize;
+      const endIdx = Math.min(startIdx + qrPageSize, totalItems);
+      const pageRequests = visibleRequests.slice(startIdx, endIdx);
+
+      document.getElementById("req-list-count").textContent = totalItems;
+      document.getElementById("qr-page-info").textContent =
+        totalItems === 0
+          ? "Menampilkan 0 data"
+          : `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} data (Hal ${qrCurrentPage}/${totalPages})`;
+
+      const prevBtn = document.getElementById("btn-qr-prev");
+      const nextBtn = document.getElementById("btn-qr-next");
+      if (prevBtn) prevBtn.disabled = qrCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = qrCurrentPage >= totalPages;
+
       const wrap = document.getElementById("requests-wrap");
 
-      if (!visibleRequests.length) {
+      if (!pageRequests.length) {
         wrap.innerHTML = `<p class="muted">Belum ada Request SDS / QR Code untuk divisi dan departemen Anda.</p>`;
         return;
       }
 
-      wrap.innerHTML = visibleRequests.map((rq) => buildRequestCardHtml(rq)).join("");
+      wrap.innerHTML = pageRequests.map((rq) => buildRequestCardHtml(rq)).join("");
       renderQrBoxesInContainer(wrap);
+    }
+
+    function goToQrPage(page) {
+      qrCurrentPage = page;
+      renderRequests();
+    }
+
+    function changeQrPageSize(val) {
+      const parsed = parseInt(val, 10);
+      qrPageSize = parsed > 0 ? parsed : 10;
+      qrCurrentPage = 1;
+      renderRequests();
     }
 
     function printSingleRequestQr(requestId) {
@@ -990,6 +1041,7 @@
         renderDraftItemsList();
         document.getElementById("req-text-print").value = "";
         document.getElementById("req-catatan").value = "";
+        qrCurrentPage = 1;
         await loadQrData();
         applyOrgLockByRole(true);
       }
