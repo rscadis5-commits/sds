@@ -185,7 +185,7 @@
       word-break: break-word;
     }
     table.meta-table td:first-child {
-      width: 145px;
+      width: 155px;
       font-weight: 600;
       color: #0369a1;
     }
@@ -296,7 +296,7 @@
         <img id="scan-logo" class="brand-logo" alt="Logo SDS Management" />
         <div>
           <h2>Scan QR SDS</h2>
-          <div class="muted">Lihat detail Request SDS atau Item SDS melalui kamera, gambar QR, maupun URL/token.</div>
+          <div class="muted">Lihat detail Request SDS atau Item SDS (16 Seksi) melalui kamera, gambar QR, maupun URL/token.</div>
         </div>
       </div>
 
@@ -516,11 +516,14 @@
                   <td data-label="Kode">${safeEscape(it.kode_produk || "-")}</td>
                   <td data-label="Qty">${safeEscape(it.qty_requested || 1)}</td>
                   <td data-label="Sinyal">${safeEscape(it.kata_sinyal || "-")}</td>
+                  <td data-label="Seksi 3–6"><strong>3:</strong> ${safeEscape(it.seksi_3_komposisi || "-")}<br/><strong>4:</strong> ${safeEscape(it.seksi_4_p3k || "-")}<br/><strong>5:</strong> ${safeEscape(it.seksi_5_kebakaran || "-")}<br/><strong>6:</strong> ${safeEscape(it.seksi_6_tumpahan || "-")}</td>
+                  <td data-label="Seksi 7–8"><strong>7a:</strong> ${safeEscape(it.penanganan || "-")}<br/><strong>7b:</strong> ${safeEscape(it.penyimpanan || "-")}<br/><strong>8:</strong> ${safeEscape([it.apd_napas, it.apd_tangan, it.apd_mata, it.apd_kulit].filter((x)=>x&&x!=="-").join(" / ") || "-")}</td>
+                  <td data-label="Seksi 9–16"><strong>9:</strong> ${safeEscape(it.seksi_9_fisik_kimia || "-")}<br/><strong>10:</strong> ${safeEscape(it.seksi_10_stabilitas || "-")}<br/><strong>11:</strong> ${safeEscape(it.seksi_11_toksikologi || "-")}<br/><strong>12:</strong> ${safeEscape(it.seksi_12_ekologi || "-")}<br/><strong>13:</strong> ${safeEscape(it.seksi_13_limbah || "-")}<br/><strong>14:</strong> ${safeEscape(it.transport_imdg || "N/A")}<br/><strong>15:</strong> ${safeEscape(it.seksi_15_peraturan || "-")}<br/><strong>16:</strong> ${safeEscape(it.seksi_16_lainnya || "-")}</td>
                   <td data-label="Dokumen SDS">${docCell}</td>
                 </tr>
               `;
             }).join("")
-          : `<tr><td colspan="6" data-label="Info">Tidak ada item pada request ini.</td></tr>`;
+          : `<tr><td colspan="9" data-label="Info">Tidak ada item pada request ini.</td></tr>`;
 
         wrap.style.display = "block";
         wrap.innerHTML = `
@@ -541,6 +544,9 @@
                   <th>Kode</th>
                   <th style="width:56px;">Qty</th>
                   <th>Sinyal</th>
+                  <th>Seksi 3–6 (Komp/P3K/Api/Tumpahan)</th>
+                  <th>Seksi 7–8 (Penanganan/Simpan/APD)</th>
+                  <th>Seksi 9–16 (Fisik/Stab/Toks/Eko/Limbah/IMDG/Reg/Lain)</th>
                   <th>Dokumen SDS</th>
                 </tr>
               </thead>
@@ -567,8 +573,21 @@
             <tr><td>Pernyataan Bahaya</td><td>${safeEscape(it.pernyataan_bahaya || "-")}</td></tr>
             <tr><td>Penanganan</td><td>${safeEscape(it.penanganan || "-")}</td></tr>
             <tr><td>Penyimpanan</td><td>${safeEscape(it.penyimpanan || "-")}</td></tr>
+            <tr><td>Skor (H / F / R)</td><td>${safeEscape(it.skor_kesehatan || "-")} / ${safeEscape(it.skor_kebakaran || "-")} / ${safeEscape(it.skor_reaktivitas || "-")}</td></tr>
             <tr><td>APD Napas / Tangan</td><td>${safeEscape(it.apd_napas || "-")} / ${safeEscape(it.apd_tangan || "-")}</td></tr>
             <tr><td>APD Mata / Kulit</td><td>${safeEscape(it.apd_mata || "-")} / ${safeEscape(it.apd_kulit || "-")}</td></tr>
+            <tr><td>Seksi 3 (Komposisi)</td><td>${safeEscape(it.seksi_3_komposisi || "-")}</td></tr>
+            <tr><td>Seksi 4 (P3K)</td><td>${safeEscape(it.seksi_4_p3k || "-")}</td></tr>
+            <tr><td>Seksi 5 (Kebakaran)</td><td>${safeEscape(it.seksi_5_kebakaran || "-")}</td></tr>
+            <tr><td>Seksi 6 (Tumpahan)</td><td>${safeEscape(it.seksi_6_tumpahan || "-")}</td></tr>
+            <tr><td>Seksi 9 (Fisik &amp; Kimia)</td><td>${safeEscape(it.seksi_9_fisik_kimia || "-")}</td></tr>
+            <tr><td>Seksi 10 (Stabilitas)</td><td>${safeEscape(it.seksi_10_stabilitas || "-")}</td></tr>
+            <tr><td>Seksi 11 (Toksikologi)</td><td>${safeEscape(it.seksi_11_toksikologi || "-")}</td></tr>
+            <tr><td>Seksi 12 (Ekologi)</td><td>${safeEscape(it.seksi_12_ekologi || "-")}</td></tr>
+            <tr><td>Seksi 13 (Limbah)</td><td>${safeEscape(it.seksi_13_limbah || "-")}</td></tr>
+            <tr><td>Seksi 14 (Transport IMDG)</td><td>${safeEscape(it.transport_imdg || "N/A")}</td></tr>
+            <tr><td>Seksi 15 (Peraturan)</td><td>${safeEscape(it.seksi_15_peraturan || "-")}</td></tr>
+            <tr><td>Seksi 16 (Lainnya)</td><td>${safeEscape(it.seksi_16_lainnya || "-")}</td></tr>
             <tr><td>Dokumen SDS</td><td>${renderDocLink(it.file_url, it.source_pdf || "Buka Dokumen")}</td></tr>
           </table>
         `;
