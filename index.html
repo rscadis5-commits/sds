@@ -149,7 +149,8 @@
 
     function isAdminRole() {
       const u = getActiveUser();
-      return Boolean(u && String(u.role || "").trim().toLowerCase() === "admin");
+      const role = String((u && u.role) || "").trim().toLowerCase();
+      return role === "admin" || role.includes("admin");
     }
 
     function applyRoleVisibility() {
