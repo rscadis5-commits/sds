@@ -122,6 +122,7 @@
       text-decoration: none;
     }
     .btn:hover { background: #0369a1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-green { background: #16a34a; }
     .btn-green:hover { background: #15803d; }
     .btn-gray { background: #7dd3fc; color: #0c4a6e; }
@@ -274,6 +275,23 @@
         </thead>
         <tbody id="tbody-report"></tbody>
       </table>
+
+      <div class="inline no-print" style="justify-content:space-between; margin-top:12px;">
+        <div class="inline">
+          <label class="muted" for="report-per-page">Tampilkan per halaman:</label>
+          <select id="report-per-page" onchange="changeReportPageSize(this.value)">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="muted" id="report-page-info"></span>
+        </div>
+        <div class="inline">
+          <button type="button" id="btn-report-prev" class="btn btn-gray" onclick="goToReportPage(reportCurrentPage - 1)">Sebelumnya</button>
+          <button type="button" id="btn-report-next" class="btn btn-gray" onclick="goToReportPage(reportCurrentPage + 1)">Berikutnya</button>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -287,6 +305,8 @@
     let REQUESTS = [];
     let CURRENT_REPORT_ROWS = [];
     let cascadesInitialized = false;
+    let reportPageSize = 10;
+    let reportCurrentPage = 1;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -546,17 +566,35 @@
       document.getElementById("st-req-total-qty").textContent = `Total Qty: ${reqTotalQty}`;
       document.getElementById("st-req-count").textContent = uniqueReqIds.size;
 
-      document.getElementById("report-row-count").textContent = filtered.length;
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / reportPageSize));
+      if (reportCurrentPage > totalPages) reportCurrentPage = totalPages;
+      if (reportCurrentPage < 1) reportCurrentPage = 1;
+
+      const startIdx = (reportCurrentPage - 1) * reportPageSize;
+      const endIdx = Math.min(startIdx + reportPageSize, totalItems);
+      const pageRows = filtered.slice(startIdx, endIdx);
+
+      document.getElementById("report-row-count").textContent = totalItems;
       document.getElementById("report-summary-note").textContent =
         `Master Item: ${masterCount} | Request Item: ${reqItemCount} (Qty: ${reqTotalQty})`;
+      document.getElementById("report-page-info").textContent =
+        totalItems === 0
+          ? "Menampilkan 0 data"
+          : `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} data (Hal ${reportCurrentPage}/${totalPages})`;
+
+      const prevBtn = document.getElementById("btn-report-prev");
+      const nextBtn = document.getElementById("btn-report-next");
+      if (prevBtn) prevBtn.disabled = reportCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = reportCurrentPage >= totalPages;
 
       const tbody = document.getElementById("tbody-report");
-      if (!filtered.length) {
+      if (!pageRows.length) {
         tbody.innerHTML = `<tr><td colspan="11">Tidak ada data laporan yang cocok dengan filter.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered
+      tbody.innerHTML = pageRows
         .map((r, idx) => {
           const isReq = r.sumber_data === "Request SDS";
           const badgeCls = isReq ? "badge badge-req" : "badge badge-item";
@@ -568,7 +606,7 @@
 
           return `
             <tr>
-              <td>${idx + 1}</td>
+              <td>${startIdx + idx + 1}</td>
               <td><span class="${badgeCls}">${escapeHtml(r.sumber_data)}</span></td>
               <td>${escapeHtml(r.kode_referensi)}</td>
               <td><strong>${escapeHtml(r.nama_bahan)}</strong></td>
@@ -583,6 +621,18 @@
           `;
         })
         .join("");
+    }
+
+    function goToReportPage(page) {
+      reportCurrentPage = page;
+      renderReport();
+    }
+
+    function changeReportPageSize(val) {
+      const parsed = parseInt(val, 10);
+      reportPageSize = parsed > 0 ? parsed : 10;
+      reportCurrentPage = 1;
+      renderReport();
     }
 
     function exportCombinedCsv() {
@@ -672,15 +722,20 @@
     function resetReportFilter() {
       document.getElementById("form-filter-report").reset();
       setupReportCascades(MASTERS);
+      reportCurrentPage = 1;
       renderReport();
     }
 
     document.getElementById("form-filter-report").addEventListener("submit", (e) => {
       e.preventDefault();
+      reportCurrentPage = 1;
       renderReport();
     });
 
-    document.getElementById("r-sumber").addEventListener("change", renderReport);
+    document.getElementById("r-sumber").addEventListener("change", () => {
+      reportCurrentPage = 1;
+      renderReport();
+    });
 
     loadReportData();
   </script>
