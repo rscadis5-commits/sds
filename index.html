@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <title>Data &amp; Request SDS - SDS Management</title>
+  <title>Master SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
     .topbar {
@@ -137,6 +137,9 @@
   <script src="./config.js"></script>
   <script>
     const curUser = requireAuthOrRedirect();
+    if (curUser && !isAdminRole()) {
+      window.location.replace("./generate_qr.html");
+    }
     document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
 
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
@@ -500,8 +503,10 @@
       if (res.ok) loadBootstrap();
     }
 
-    applyRoleVisibility();
-    loadBootstrap();
+    if (!curUser || isAdminRole()) {
+      applyRoleVisibility();
+      loadBootstrap();
+    }
   </script>
 </body>
 </html>
