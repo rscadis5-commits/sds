@@ -125,7 +125,7 @@ function renderTopbar(activePage) {
         <span>SDS Management</span>
       </a>
       <nav class="nav-links">
-        <a href="./index.html" class="${activePage === "index" ? "active" : ""}">Data &amp; Request SDS</a>
+        <a href="./index.html" class="${activePage === "index" ? "active" : ""}">Master SDS</a>
         <a href="./generate_qr.html" class="${activePage === "generate_qr" ? "active" : ""}">Generate QR</a>
         <a href="./dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">Dashboard</a>
         <a href="./report.html" class="${activePage === "report" ? "active" : ""}">Laporan</a>
