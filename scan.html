@@ -38,13 +38,20 @@
       border: 1px solid #bae6fd;
       border-radius: 10px;
       width: 100%;
-      max-width: 760px;
-      max-height: 90vh;
+      max-width: 960px;
+      max-height: 92vh;
       overflow-y: auto;
       padding: 18px;
       box-shadow: 0 12px 30px rgba(3, 105, 161, 0.2);
     }
     .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .preview-frame {
+      width: 100%;
+      height: 70vh;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      background: #f8fcff;
+    }
     .detail-table th { width: 210px; background: #f0f9ff; color: #0369a1; }
     .detail-table td { white-space: pre-wrap; }
   </style>
@@ -76,13 +83,13 @@
     </div>
   </main>
 
-  <!-- MODAL LIHAT DETAIL SDS -->
+  <!-- MODAL LIHAT FILE / DETAIL SDS -->
   <div id="sds-detail-modal" class="modal-backdrop" onclick="if(event.target===this) closeSdsDetailModal()">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 id="sds-detail-title" style="margin:0;">Detail SDS</h3>
+        <h3 id="sds-detail-title" style="margin:0;">Dokumen SDS</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <a id="sds-detail-file-link" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-green" style="display:none;">Buka File Dokumen</a>
+          <a id="sds-detail-file-link" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-green" style="display:none;">Buka di Tab Baru</a>
           <button type="button" class="btn btn-sm btn-gray" onclick="closeSdsDetailModal()">Tutup</button>
         </div>
       </div>
@@ -95,60 +102,83 @@
     let CURRENT_REQ_ITEMS = [];
     let CURRENT_REQ_META = {};
 
+    function toDrivePreviewUrl(url) {
+      const raw = String(url || "").trim();
+      if (!raw) return "";
+      const match = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return `https://drive.google.com/file/d/${match[1]}/preview`;
+      }
+      return raw;
+    }
+
     function openSdsModalFromData(d) {
       const item = d || {};
-      document.getElementById("sds-detail-title").textContent =
-        `Detail SDS - ${item.nama_bahan || "-"}`;
+      const fileLabel = item.source_pdf || item.nama_bahan || "Dokumen SDS";
+      document.getElementById("sds-detail-title").textContent = `SDS: ${fileLabel}`;
 
       const fileLink = document.getElementById("sds-detail-file-link");
+      const bodyEl = document.getElementById("sds-detail-body");
+
       if (item.file_url) {
         fileLink.href = item.file_url;
         fileLink.style.display = "inline-block";
+
+        const previewUrl = toDrivePreviewUrl(item.file_url);
+        bodyEl.innerHTML = `
+          <iframe class="preview-frame" src="${escapeHtml(previewUrl)}" allow="autoplay"></iframe>
+          <p style="font-size:12px; color:#0369a1; margin:8px 0 0;">
+            Jika preview tidak muncul, klik tombol <strong>Buka di Tab Baru</strong> di kanan atas.
+          </p>
+        `;
       } else {
         fileLink.removeAttribute("href");
         fileLink.style.display = "none";
+
+        const skorText = `Kesehatan: ${item.skor_kesehatan || "-"} | Kebakaran: ${item.skor_kebakaran || "-"} | Reaktivitas: ${item.skor_reaktivitas || "-"}`;
+        const areaText = [
+          CURRENT_REQ_META.nama_plant,
+          CURRENT_REQ_META.nama_gedung,
+          CURRENT_REQ_META.nama_line,
+          CURRENT_REQ_META.nama_lokasi
+        ].filter(Boolean).join(" -> ") || "-";
+
+        const rows = [
+          ["Kode Request", CURRENT_REQ_META.request_code || item.request_code || "-"],
+          ["Token Item", item.item_qr_token || "-"],
+          ["Nama Bahan", item.nama_bahan || "-"],
+          ["Kode Produk", item.kode_produk || "-"],
+          ["Supplier", item.supplier || "-"],
+          ["Kata Sinyal", item.kata_sinyal || "-"],
+          ["Pernyataan Bahaya", item.pernyataan_bahaya || "-"],
+          ["Skor Bahaya", skorText],
+          ["Penanganan", item.penanganan || "-"],
+          ["Penyimpanan", item.penyimpanan || "-"],
+          ["APD Pernapasan", item.apd_napas || "-"],
+          ["APD Tangan", item.apd_tangan || "-"],
+          ["APD Mata", item.apd_mata || "-"],
+          ["APD Kulit", item.apd_kulit || "-"],
+          ["Transport IMDG", item.transport_imdg || "N/A"],
+          ["Area Penempatan", areaText],
+          ["Sumber Dokumen", item.source_pdf || "-"]
+        ];
+
+        bodyEl.innerHTML = `
+          <p style="font-size:12px; color:#0369a1; margin-top:0;">
+            File Excel/PDF asli belum terlampir pada record ini. Menampilkan ringkasan data SDS:
+          </p>
+          <table class="detail-table">
+            <tbody>
+              ${rows.map(([label, val]) => `
+                <tr>
+                  <th>${escapeHtml(label)}</th>
+                  <td>${escapeHtml(val)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
       }
-
-      const skorText = `Kesehatan: ${item.skor_kesehatan || "-"} | Kebakaran: ${item.skor_kebakaran || "-"} | Reaktivitas: ${item.skor_reaktivitas || "-"}`;
-      const areaText = [
-        CURRENT_REQ_META.nama_plant,
-        CURRENT_REQ_META.nama_gedung,
-        CURRENT_REQ_META.nama_line,
-        CURRENT_REQ_META.nama_lokasi
-      ].filter(Boolean).join(" -> ") || "-";
-
-      const rows = [
-        ["Kode Request", CURRENT_REQ_META.request_code || item.request_code || "-"],
-        ["Token Item", item.item_qr_token || "-"],
-        ["Nama Bahan", item.nama_bahan || "-"],
-        ["Kode Produk", item.kode_produk || "-"],
-        ["Supplier", item.supplier || "-"],
-        ["Kata Sinyal", item.kata_sinyal || "-"],
-        ["Pernyataan Bahaya", item.pernyataan_bahaya || "-"],
-        ["Skor Bahaya", skorText],
-        ["Penanganan", item.penanganan || "-"],
-        ["Penyimpanan", item.penyimpanan || "-"],
-        ["APD Pernapasan", item.apd_napas || "-"],
-        ["APD Tangan", item.apd_tangan || "-"],
-        ["APD Mata", item.apd_mata || "-"],
-        ["APD Kulit", item.apd_kulit || "-"],
-        ["Transport IMDG", item.transport_imdg || "N/A"],
-        ["Area Penempatan", areaText],
-        ["Sumber Dokumen", item.source_pdf || "-"]
-      ];
-
-      document.getElementById("sds-detail-body").innerHTML = `
-        <table class="detail-table">
-          <tbody>
-            ${rows.map(([label, val]) => `
-              <tr>
-                <th>${escapeHtml(label)}</th>
-                <td>${escapeHtml(val)}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
 
       document.getElementById("sds-detail-modal").style.display = "flex";
     }
@@ -160,6 +190,7 @@
     }
 
     function closeSdsDetailModal() {
+      document.getElementById("sds-detail-body").innerHTML = "";
       document.getElementById("sds-detail-modal").style.display = "none";
     }
 
@@ -226,6 +257,7 @@
         };
         box.innerHTML = `
           <h3 style="margin-top:0;">Informasi Keselamatan Item SDS</h3>
+          ${it.file_url ? `<p><a href="${escapeHtml(it.file_url)}" target="_blank" rel="noopener" class="btn btn-green">Buka File Dokumen SDS</a></p>` : ""}
           <table class="kv-table">
             <tr><th>Kode Request</th><td><strong>${escapeHtml(it.request_code || "-")}</strong></td></tr>
             <tr><th>Token Item</th><td><code>${escapeHtml(it.item_qr_token || "-")}</code></td></tr>
