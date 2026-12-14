@@ -96,9 +96,11 @@
       flex-wrap: wrap;
     }
     @media print {
-      .topbar, .no-print, .modal-backdrop { display: none !important; }
-      body { background: #fff; }
-      .card { border: 0; padding: 0; }
+      .topbar, .no-print, .modal-backdrop, .flash { display: none !important; }
+      body { background: #fff; padding-top: 0 !important; }
+      .container > .card:first-of-type { display: none !important; }
+      .card { border: 0; padding: 0; box-shadow: none; }
+      .qr-card { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -168,7 +170,7 @@
         <h3 style="margin:0;">Daftar Request SDS &amp; QR Code (<span id="req-list-count">0</span>)</h3>
         <div class="inline no-print">
           <button type="button" class="btn btn-gray" onclick="loadQrData()">Refresh QR</button>
-          <button type="button" class="btn btn-gray" onclick="window.print()">Print QR / Halaman</button>
+          <button type="button" class="btn" onclick="printAllVisibleQr()">Print Semua QR</button>
         </div>
       </div>
       <div id="requests-wrap" style="margin-top:10px;"></div>
@@ -251,7 +253,6 @@
     let ALL_RECORDS = [];
     let REQUESTS = [];
     let cascadesInitialized = false;
-    // Menyimpan urutan item yang dipilih: array of { record_id: string, qty: number }
     let DRAFT_ITEMS = [];
 
     function getActiveUser() {
@@ -454,8 +455,94 @@
       });
     }
 
-    function renderRequests() {
+    function convertQrCanvasesToImages(container) {
+      if (!container) return;
+      container.querySelectorAll(".qr-box").forEach((box) => {
+        const canvas = box.querySelector("canvas");
+        if (!canvas) return;
+        try {
+          const dataUrl = canvas.toDataURL("image/png");
+          let img = box.querySelector("img.qr-print-img");
+          if (!img) {
+            img = document.createElement("img");
+            img.className = "qr-print-img";
+            img.alt = "QR Code";
+            img.style.width = "136px";
+            img.style.height = "136px";
+            box.appendChild(img);
+          }
+          img.src = dataUrl;
+          canvas.style.display = "none";
+          img.style.display = "block";
+        } catch (_) {}
+      });
+    }
+
+    function restoreQrCanvases(container) {
+      if (!container) return;
+      container.querySelectorAll(".qr-box").forEach((box) => {
+        const canvas = box.querySelector("canvas");
+        const img = box.querySelector("img.qr-print-img");
+        if (canvas) canvas.style.display = "";
+        if (img) img.style.display = "none";
+      });
+    }
+
+    function buildRequestCardHtml(rq, opts = {}) {
+      const printOnly = Boolean(opts.printOnly);
       const canDelete = isAdminRole();
+      const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
+      const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
+      const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
+
+      const itemsHtml = (rq.req_items || []).map((it) => {
+        const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
+        return `
+          <div class="qr-card">
+            <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
+            <div class="qr-meta">
+              <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
+              Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
+              Token: ${escapeHtml(it.item_qr_token)}<br/>
+              ${!printOnly && it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
+            </div>
+          </div>`;
+      }).join("");
+
+      const actionsHtml = printOnly ? "" : `
+        <div class="inline no-print">
+          <button type="button" class="btn" onclick="printSingleRequestQr(${rq.id})">Print QR</button>
+          <button type="button" class="btn btn-green" onclick="openEditRequestModal(${rq.id})">Edit</button>
+          ${rq.scan_url ? `<a href="${escapeHtml(rq.scan_url)}" target="_blank" rel="noopener" class="btn btn-gray">Scan Request</a>` : ""}
+          ${canDelete ? `<button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>` : ""}
+        </div>
+      `;
+
+      return `
+        <div class="card req-print-card" style="background:#f8fcff; margin-bottom:12px;">
+          <div class="inline req-header" style="justify-content:space-between;">
+            <div>
+              <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
+              <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
+              <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
+            </div>
+            ${actionsHtml}
+          </div>
+          <div class="qr-grid">
+            <div class="qr-card">
+              <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
+              <div class="qr-meta">
+                <strong>QR REQUEST</strong><br/>
+                ${escapeHtml(rq.request_code)}<br/>
+                Token: ${escapeHtml(rq.qr_token)}
+              </div>
+            </div>
+            ${itemsHtml}
+          </div>
+        </div>`;
+    }
+
+    function renderRequests() {
       const visibleRequests = filterRequestsByUserScope(REQUESTS);
       document.getElementById("req-list-count").textContent = visibleRequests.length;
       const wrap = document.getElementById("requests-wrap");
@@ -465,59 +552,79 @@
         return;
       }
 
-      wrap.innerHTML = visibleRequests.map((rq) => {
-        const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
-        const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
-        const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
-
-        const itemsHtml = (rq.req_items || []).map((it) => {
-          const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
-          return `
-            <div class="qr-card">
-              <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
-              <div class="qr-meta">
-                <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
-                Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
-                Token: ${escapeHtml(it.item_qr_token)}<br/>
-                ${it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
-              </div>
-            </div>`;
-        }).join("");
-
-        const editReqBtn = `<button type="button" class="btn btn-green" onclick="openEditRequestModal(${rq.id})">Edit</button>`;
-        const delReqBtn = canDelete
-          ? `<button type="button" class="btn btn-red" onclick="deleteRequest(${rq.id})">Hapus</button>`
-          : "";
-
-        return `
-          <div class="card" style="background:#f8fcff; margin-bottom:12px;">
-            <div class="inline" style="justify-content:space-between;">
-              <div>
-                <strong>${escapeHtml(rq.request_code)}</strong> &mdash; Status: <strong>${escapeHtml(rq.status)}</strong><br/>
-                <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
-                <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
-              </div>
-              <div class="inline no-print">
-                ${editReqBtn}
-                ${rq.scan_url ? `<a href="${escapeHtml(rq.scan_url)}" target="_blank" rel="noopener" class="btn">Scan Request</a>` : ""}
-                ${delReqBtn}
-              </div>
-            </div>
-            <div class="qr-grid">
-              <div class="qr-card">
-                <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
-                <div class="qr-meta">
-                  <strong>QR REQUEST</strong><br/>
-                  ${escapeHtml(rq.request_code)}<br/>
-                  Token: ${escapeHtml(rq.qr_token)}
-                </div>
-              </div>
-              ${itemsHtml}
-            </div>
-          </div>`;
-      }).join("");
-
+      wrap.innerHTML = visibleRequests.map((rq) => buildRequestCardHtml(rq)).join("");
       renderQrBoxesInContainer(wrap);
+    }
+
+    function printSingleRequestQr(requestId) {
+      const rq = REQUESTS.find((r) => String(r.id) === String(requestId));
+      if (!rq) {
+        showFlash("Data Request SDS tidak ditemukan untuk di-print.");
+        return;
+      }
+
+      const tempDiv = document.createElement("div");
+      tempDiv.style.position = "fixed";
+      tempDiv.style.left = "-99999px";
+      tempDiv.style.top = "0";
+      tempDiv.innerHTML = buildRequestCardHtml(rq, { printOnly: true });
+      document.body.appendChild(tempDiv);
+
+      renderQrBoxesInContainer(tempDiv);
+      convertQrCanvasesToImages(tempDiv);
+
+      const printWin = window.open("", "_blank", "width=820,height=680");
+      if (!printWin) {
+        document.body.removeChild(tempDiv);
+        showFlash("Popup cetak diblokir browser. Izinkan popup lalu coba lagi.");
+        return;
+      }
+
+      const cardsHtml = tempDiv.innerHTML;
+      document.body.removeChild(tempDiv);
+
+      printWin.document.write(`
+        <!doctype html>
+        <html lang="id">
+        <head>
+          <meta charset="utf-8" />
+          <title>Print QR - ${escapeHtml(rq.request_code || rq.id)}</title>
+          <style>
+            body { font-family: system-ui, -apple-system, sans-serif; color: #0c4a6e; margin: 16px; background: #fff; }
+            .req-print-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+            .req-header { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #cbd5e1; font-size: 13px; }
+            .muted { color: #475569; font-size: 12px; }
+            .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
+            .qr-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+            .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 144px; height: 144px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px; background: #fff; }
+            .qr-box img, .qr-box canvas { width: 136px; height: 136px; }
+            .qr-meta { font-size: 11px; margin-top: 6px; line-height: 1.4; word-break: break-all; }
+            @media print {
+              body { margin: 8px; }
+            }
+          </style>
+        </head>
+        <body>
+          ${cardsHtml}
+          <script>
+            window.onload = function () {
+              setTimeout(function () {
+                window.print();
+              }, 250);
+            };
+          <\/script>
+        </body>
+        </html>
+      `);
+      printWin.document.close();
+    }
+
+    function printAllVisibleQr() {
+      const wrap = document.getElementById("requests-wrap");
+      if (!wrap) return;
+      convertQrCanvasesToImages(wrap);
+      window.print();
+      setTimeout(() => restoreQrCanvases(wrap), 600);
     }
 
     function setEditCascadeValues(rq) {
