@@ -60,6 +60,16 @@ function clearCachedMasters() {
   } catch (_) {}
 }
 
+function isAdminUser(user = null) {
+  const u = user || getCurrentUser();
+  const role = String((u && u.role) || "").trim().toLowerCase();
+  return role === "admin" || role.includes("admin");
+}
+
+function getDefaultHomePage(user = null) {
+  return isAdminUser(user) ? "./index.html" : "./generate_qr.html";
+}
+
 function requireAuthOrRedirect() {
   const token = getToken();
   const user = getCurrentUser();
@@ -114,18 +124,18 @@ function renderTopbar(activePage) {
 
   const user = getCurrentUser();
   if (!user) return "";
-  const role = String(user.role || "").trim().toLowerCase();
-  const isAdmin = role === "admin" || role.includes("admin");
+  const isAdmin = isAdminUser(user);
   const canUsers = isAdmin || String(user.nik).trim() === "123456";
+  const brandHref = getDefaultHomePage(user);
 
   return `
     <header class="topbar">
-      <a href="./index.html" class="menu-brand">
+      <a href="${brandHref}" class="menu-brand">
         <img src="./adf.JPG" alt="Logo ADF" class="menu-logo" onerror="this.style.display='none'" />
         <span>SDS Management</span>
       </a>
       <nav class="nav-links">
-        <a href="./index.html" class="${activePage === "index" ? "active" : ""}">Master SDS</a>
+        ${isAdmin ? `<a href="./index.html" class="${activePage === "index" ? "active" : ""}">Master SDS</a>` : ""}
         <a href="./generate_qr.html" class="${activePage === "generate_qr" ? "active" : ""}">Generate QR</a>
         <a href="./dashboard.html" class="${activePage === "dashboard" ? "active" : ""}">Dashboard</a>
         <a href="./report.html" class="${activePage === "report" ? "active" : ""}">Laporan</a>
