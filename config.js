@@ -114,7 +114,8 @@ function renderTopbar(activePage) {
 
   const user = getCurrentUser();
   if (!user) return "";
-  const isAdmin = user.role === "admin";
+  const role = String(user.role || "").trim().toLowerCase();
+  const isAdmin = role === "admin" || role.includes("admin");
   const canUsers = isAdmin || String(user.nik).trim() === "123456";
 
   return `
@@ -149,13 +150,14 @@ async function callApi(action, payload = {}, method = "POST") {
   if (method === "GET") {
     const url = new URL(API_URL);
     url.searchParams.set("action", action);
+    url.searchParams.set("_ts", String(Date.now()));
     if (token) url.searchParams.set("token", token);
     Object.entries(payload || {}).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== "") {
         url.searchParams.set(k, String(v));
       }
     });
-    const res = await fetch(url.toString(), { method: "GET" });
+    const res = await fetch(url.toString(), { method: "GET", cache: "no-store" });
     return await res.json();
   }
 
