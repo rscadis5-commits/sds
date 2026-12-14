@@ -40,6 +40,7 @@
     .muted { color: #0284c7; font-size: 12px; }
     .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     select, input[type="text"], input[type="number"] { border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px 9px; font-size: 13px; color: #0c4a6e; background: #f8fcff; }
+    select:disabled { background: #e2e8f0; color: #475569; cursor: not-allowed; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
@@ -295,17 +296,70 @@
     function filterRequestsByUserScope(requests = []) {
       const u = getActiveUser();
       if (!u || isAdminRole()) return requests || [];
-      const uNik = String(u.nik || "").trim();
       const uDiv = String(u.divisi_id || "").trim();
       const uDept = String(u.departemen_id || "").trim();
       return (requests || []).filter((rq) => {
-        if (uNik && String(rq.requester_nik || "").trim() === uNik) return true;
         const rDiv = String(rq.divisi_id || "").trim();
         const rDept = String(rq.departemen_id || "").trim();
-        if (uDiv && rDiv && rDiv !== uDiv) return false;
-        if (uDept && rDept && rDept !== uDept) return false;
+        if (uDiv && rDiv !== uDiv) return false;
+        if (uDept && rDept !== uDept) return false;
         return true;
       });
+    }
+
+    function applyOrgLockByRole(forceDefaultCreate = false) {
+      const u = getActiveUser();
+      const lockOrg = Boolean(u && !isAdminRole());
+      const uDiv = String((u && u.divisi_id) || "").trim();
+      const uDept = String((u && u.departemen_id) || "").trim();
+
+      const createDiv = document.getElementById("req-divisi");
+      const createDept = document.getElementById("req-departemen");
+      if (createDiv && createDept) {
+        if (uDiv && (forceDefaultCreate || lockOrg || !createDiv.value)) {
+          if (Array.from(createDiv.options).some((o) => String(o.value) === uDiv)) {
+            createDiv.value = uDiv;
+            createDiv.dispatchEvent(new Event("change"));
+          }
+        }
+        if (uDept && (forceDefaultCreate || lockOrg || !createDept.value)) {
+          if (Array.from(createDept.options).some((o) => String(o.value) === uDept)) {
+            createDept.value = uDept;
+          }
+        }
+        createDiv.disabled = lockOrg;
+        createDept.disabled = lockOrg;
+      }
+
+      const editDiv = document.getElementById("edit-req-divisi");
+      const editDept = document.getElementById("edit-req-departemen");
+      if (editDiv && editDept) {
+        if (lockOrg) {
+          if (uDiv && Array.from(editDiv.options).some((o) => String(o.value) === uDiv)) {
+            editDiv.value = uDiv;
+            editDiv.dispatchEvent(new Event("change"));
+          }
+          if (uDept && Array.from(editDept.options).some((o) => String(o.value) === uDept)) {
+            editDept.value = uDept;
+          }
+        }
+        editDiv.disabled = lockOrg;
+        editDept.disabled = lockOrg;
+      }
+    }
+
+    function getEffectiveOrgPayload(divEl, deptEl) {
+      const u = getActiveUser();
+      if (u && !isAdminRole()) {
+        return {
+          divisi_id: String(u.divisi_id || "").trim(),
+          departemen_id: String(u.departemen_id || "").trim()
+        };
+      }
+      return {
+        divisi_id: divEl ? divEl.value : "",
+        departemen_id: deptEl ? deptEl.value : ""
+      };
     }
 
     function showFlash(msg) {
@@ -343,6 +397,7 @@
         );
       });
       cascadesInitialized = true;
+      applyOrgLockByRole(true);
     }
 
     function refreshItemDropdown() {
@@ -680,7 +735,7 @@
       const wrap = document.getElementById("requests-wrap");
 
       if (!visibleRequests.length) {
-        wrap.innerHTML = `<p class="muted">Belum ada Request SDS / QR Code untuk divisi/departemen Anda.</p>`;
+        wrap.innerHTML = `<p class="muted">Belum ada Request SDS / QR Code untuk divisi dan departemen Anda.</p>`;
         return;
       }
 
@@ -820,6 +875,7 @@
       statusSel.value = curStatus;
 
       setEditCascadeValues(rq);
+      applyOrgLockByRole(false);
       document.getElementById("edit-req-text-print").value = rq.text_print || "";
       document.getElementById("edit-req-catatan").value = rq.catatan || "";
 
@@ -844,6 +900,10 @@
       const btn = document.getElementById("btn-save-edit-req");
       const reqId = document.getElementById("edit-req-id").value;
       const itemRows = Array.from(document.querySelectorAll("#edit-req-items-wrap .edit-item-row"));
+      const orgPayload = getEffectiveOrgPayload(
+        document.getElementById("edit-req-divisi"),
+        document.getElementById("edit-req-departemen")
+      );
 
       const items = itemRows
         .map((row) => ({
@@ -864,8 +924,8 @@
         const res = await callApi("update_request", {
           id: reqId,
           status: document.getElementById("edit-req-status").value,
-          divisi_id: document.getElementById("edit-req-divisi").value,
-          departemen_id: document.getElementById("edit-req-departemen").value,
+          divisi_id: orgPayload.divisi_id,
+          departemen_id: orgPayload.departemen_id,
           plant_id: document.getElementById("edit-req-plant").value,
           gedung_id: document.getElementById("edit-req-gedung").value,
           line_id: document.getElementById("edit-req-line").value,
@@ -907,11 +967,15 @@
         record_id: it.record_id,
         qty: Math.max(1, parseInt(it.qty, 10) || 1)
       }));
+      const orgPayload = getEffectiveOrgPayload(
+        document.getElementById("req-divisi"),
+        document.getElementById("req-departemen")
+      );
 
       const res = await callApi("create_request", {
         items,
-        divisi_id: document.getElementById("req-divisi").value,
-        departemen_id: document.getElementById("req-departemen").value,
+        divisi_id: orgPayload.divisi_id,
+        departemen_id: orgPayload.departemen_id,
         plant_id: document.getElementById("req-plant").value,
         gedung_id: document.getElementById("req-gedung").value,
         line_id: document.getElementById("req-line").value,
@@ -927,6 +991,7 @@
         document.getElementById("req-text-print").value = "";
         document.getElementById("req-catatan").value = "";
         await loadQrData();
+        applyOrgLockByRole(true);
       }
     });
 
@@ -953,6 +1018,8 @@
 
       if (!cascadesInitialized) {
         setupQrCascades(MASTERS);
+      } else {
+        applyOrgLockByRole(false);
       }
       refreshItemDropdown();
       renderDraftItemsList();
