@@ -132,7 +132,6 @@
         <div style="margin-top:12px;">
           <div class="inline" style="justify-content:space-between;">
             <strong>List Item yang Akan Di-Generate QR (<span id="draft-count">0</span> item)</strong>
-            <span class="muted">Field <strong>Text Print</strong> dapat diedit per item dan akan tampil di bawah QR saat print</span>
           </div>
           <table>
             <thead>
@@ -143,27 +142,31 @@
                 <th>Kode Produk</th>
                 <th>Kata Sinyal</th>
                 <th style="width:80px;">Qty</th>
-                <th style="min-width:220px;">Text Print</th>
                 <th style="width:165px;">Aksi</th>
               </tr>
             </thead>
             <tbody id="tbody-draft-items">
-              <tr><td colspan="8" class="muted">Belum ada item ditambahkan. Pilih bahan SDS di atas lalu klik <strong>+ Tambah Item</strong>.</td></tr>
+              <tr><td colspan="7" class="muted">Belum ada item ditambahkan. Pilih bahan SDS di atas lalu klik <strong>+ Tambah Item</strong>.</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Langkah B: Informasi Area & Submit Generate QR -->
-      <form id="form-generate-qr" class="inline" style="margin-top:14px;">
-        <select id="req-divisi"></select>
-        <select id="req-departemen"></select>
-        <select id="req-plant"></select>
-        <select id="req-gedung"></select>
-        <select id="req-line"></select>
-        <select id="req-lokasi"></select>
-        <input type="text" id="req-catatan" placeholder="Catatan permintaan / penempatan QR..." style="width:230px;" />
-        <button type="submit" class="btn btn-green">Generate QR &amp; Request SDS</button>
+      <!-- Langkah B: Informasi Area, Text Print Request & Submit Generate QR -->
+      <form id="form-generate-qr" style="margin-top:14px;">
+        <div class="inline">
+          <select id="req-divisi"></select>
+          <select id="req-departemen"></select>
+          <select id="req-plant"></select>
+          <select id="req-gedung"></select>
+          <select id="req-line"></select>
+          <select id="req-lokasi"></select>
+        </div>
+        <div class="inline" style="margin-top:10px;">
+          <input type="text" id="req-text-print" placeholder="Text Print (tampil di bawah QR Request)..." style="min-width:260px; flex:1; max-width:420px;" />
+          <input type="text" id="req-catatan" placeholder="Catatan permintaan / penempatan QR..." style="min-width:240px; flex:1; max-width:420px;" />
+          <button type="submit" class="btn btn-green">Generate QR &amp; Request SDS</button>
+        </div>
       </form>
     </div>
 
@@ -240,6 +243,10 @@
             <select id="edit-req-lokasi"></select>
           </div>
           <div class="modal-field">
+            <label for="edit-req-text-print">Text Print (Bawah QR)</label>
+            <input type="text" id="edit-req-text-print" placeholder="Text yang tampil di bawah QR..." />
+          </div>
+          <div class="modal-field" style="grid-column: 1 / -1;">
             <label for="edit-req-catatan">Catatan</label>
             <input type="text" id="edit-req-catatan" placeholder="Catatan permintaan..." />
           </div>
@@ -247,8 +254,8 @@
 
         <div style="margin-bottom:14px;">
           <div class="inline" style="justify-content:space-between; margin-bottom:8px;">
-            <strong style="font-size:13px;">Item SDS dalam Request &amp; Text Print</strong>
-            <button type="button" class="btn btn-gray" onclick="addEditRequestItemRow('', 1, '', '')">+ Tambah Item</button>
+            <strong style="font-size:13px;">Item SDS dalam Request</strong>
+            <button type="button" class="btn btn-gray" onclick="addEditRequestItemRow('', 1, '')">+ Tambah Item</button>
           </div>
           <div id="edit-req-items-wrap"></div>
         </div>
@@ -302,13 +309,6 @@
       const box = document.getElementById("flash-box");
       box.textContent = msg;
       box.style.display = "block";
-    }
-
-    function getDefaultPrintText(rec = {}) {
-      const nama = String(rec.nama_bahan || "").trim();
-      const kode = String(rec.kode_produk || "").trim();
-      if (nama && kode && kode !== "-") return `${nama} (${kode})`;
-      return nama || kode || "-";
     }
 
     function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
@@ -389,11 +389,7 @@
       if (existing) {
         existing.qty += qty;
       } else {
-        DRAFT_ITEMS.push({
-          record_id: recId,
-          qty,
-          text_print: getDefaultPrintText(rec)
-        });
+        DRAFT_ITEMS.push({ record_id: recId, qty });
       }
 
       qtyInput.value = "1";
@@ -403,11 +399,6 @@
     function updateDraftQty(index, val) {
       if (!DRAFT_ITEMS[index]) return;
       DRAFT_ITEMS[index].qty = Math.max(1, parseInt(val, 10) || 1);
-    }
-
-    function updateDraftTextPrint(index, val) {
-      if (!DRAFT_ITEMS[index]) return;
-      DRAFT_ITEMS[index].text_print = String(val || "");
     }
 
     function removeDraftItem(index) {
@@ -488,14 +479,13 @@
       const tbody = document.getElementById("tbody-draft-items");
 
       if (!DRAFT_ITEMS.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="muted">Belum ada item ditambahkan. Pilih bahan SDS di atas lalu klik <strong>+ Tambah Item</strong>.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="muted">Belum ada item ditambahkan. Pilih bahan SDS di atas lalu klik <strong>+ Tambah Item</strong>.</td></tr>`;
         return;
       }
 
       const recMap = new Map((ALL_RECORDS || []).map((r) => [String(r.id), r]));
       tbody.innerHTML = DRAFT_ITEMS.map((item, idx) => {
         const rec = recMap.get(String(item.record_id)) || {};
-        const printVal = item.text_print !== undefined ? item.text_print : getDefaultPrintText(rec);
         return `
           <tr>
             <td>${idx + 1}</td>
@@ -504,7 +494,6 @@
             <td>${escapeHtml(rec.kode_produk || "-")}</td>
             <td>${escapeHtml(rec.kata_sinyal || "-")}</td>
             <td><input type="number" min="1" value="${escapeHtml(item.qty)}" style="width:68px;" onchange="updateDraftQty(${idx}, this.value)" /></td>
-            <td><input type="text" value="${escapeHtml(printVal)}" placeholder="Text yang tampil di bawah QR..." style="width:100%; min-width:200px; box-sizing:border-box;" oninput="updateDraftTextPrint(${idx}, this.value)" /></td>
             <td>
               <div class="inline">
                 <button type="button" class="btn btn-gray" onclick="openSdsDetailModal('${escapeHtml(item.record_id)}')">Lihat SDS</button>
@@ -590,16 +579,10 @@
       });
     }
 
-    function getRequestPrintTexts(rq) {
-      const items = Array.isArray(rq.req_items) ? rq.req_items : [];
-      const customTexts = items
-        .map((it) => String((it && it.text_print) || "").trim())
-        .filter((txt) => txt !== "");
-
-      if (customTexts.length) {
-        return customTexts;
-      }
-      return rq && rq.request_code ? [String(rq.request_code).trim()] : [];
+    function getRequestPrintText(rq) {
+      const explicit = String((rq && rq.text_print) || "").trim();
+      if (explicit) return explicit;
+      return String((rq && rq.request_code) || "-").trim();
     }
 
     function buildRequestCardHtml(rq, opts = {}) {
@@ -610,17 +593,13 @@
 
       const reqToken = String(rq.qr_token || "").trim();
       const reqQrVal = String(rq.qr_payload || rq.scan_url || (reqToken ? buildScanUrl_("req", reqToken) : "") || reqToken).trim();
-
-      const printTexts = getRequestPrintTexts(rq);
-      const printTextHtml = printTexts.length
-        ? printTexts.map((t) => `<div>${escapeHtml(t)}</div>`).join("")
-        : `<div>${escapeHtml(rq.request_code || "-")}</div>`;
+      const printText = getRequestPrintText(rq);
 
       if (printOnly) {
         return `
           <div class="qr-card">
             <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
-            <div class="qr-print-text">${printTextHtml}</div>
+            <div class="qr-print-text">${escapeHtml(printText)}</div>
           </div>`;
       }
 
@@ -646,7 +625,7 @@
           <div class="qr-grid">
             <div class="qr-card">
               <div class="qr-box" data-qr="${escapeHtml(reqQrVal)}"></div>
-              <div class="qr-print-text">${printTextHtml}</div>
+              <div class="qr-print-text">${escapeHtml(printText)}</div>
             </div>
           </div>
         </div>`;
@@ -704,7 +683,7 @@
             .qr-card { display: inline-block; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
             .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 144px; height: 144px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px; background: #fff; }
             .qr-box img, .qr-box canvas { width: 136px; height: 136px; }
-            .qr-print-text { font-size: 12px; font-weight: 600; margin-top: 8px; line-height: 1.4; word-break: break-word; }
+            .qr-print-text { font-size: 12px; font-weight: 600; margin-top: 8px; line-height: 1.4; white-space: pre-line; word-break: break-word; }
             @media print {
               body { margin: 8px; }
             }
@@ -754,9 +733,8 @@
       lEl.value = rq.lokasi_id || "";
     }
 
-    function addEditRequestItemRow(recordId = "", qty = 1, itemQrToken = "", textPrint = "") {
+    function addEditRequestItemRow(recordId = "", qty = 1, itemQrToken = "") {
       const wrap = document.getElementById("edit-req-items-wrap");
-      const recMap = new Map((ALL_RECORDS || []).map((r) => [String(r.id), r]));
       const optionsHtml = ['<option value="">-- Pilih Bahan SDS --</option>'].concat(
         (ALL_RECORDS || []).map((r) => {
           const lbl = `${r.nama_bahan || "-"} (${r.kode_produk || "-"})`;
@@ -765,25 +743,14 @@
         })
       ).join("");
 
-      const initPrint = textPrint !== "" ? textPrint : getDefaultPrintText(recMap.get(String(recordId)) || {});
-
       const row = document.createElement("div");
       row.className = "edit-item-row";
       row.dataset.qrToken = itemQrToken || "";
       row.innerHTML = `
-        <select class="edit-item-record" style="flex:1; min-width:200px;">${optionsHtml}</select>
-        <input type="number" class="edit-item-qty" min="1" value="${Math.max(1, parseInt(qty, 10) || 1)}" style="width:72px;" />
-        <input type="text" class="edit-item-text-print" value="${escapeHtml(initPrint)}" placeholder="Text Print..." style="flex:1; min-width:190px;" />
+        <select class="edit-item-record" style="flex:1; min-width:240px;">${optionsHtml}</select>
+        <input type="number" class="edit-item-qty" min="1" value="${Math.max(1, parseInt(qty, 10) || 1)}" style="width:78px;" />
         <button type="button" class="btn btn-red" onclick="this.parentElement.remove()">Hapus</button>
       `;
-
-      const selEl = row.querySelector(".edit-item-record");
-      const printInput = row.querySelector(".edit-item-text-print");
-      selEl.addEventListener("change", () => {
-        if (!printInput.value.trim()) {
-          printInput.value = getDefaultPrintText(recMap.get(String(selEl.value || "")) || {});
-        }
-      });
 
       wrap.appendChild(row);
     }
@@ -810,15 +777,16 @@
       statusSel.value = curStatus;
 
       setEditCascadeValues(rq);
+      document.getElementById("edit-req-text-print").value = rq.text_print || "";
       document.getElementById("edit-req-catatan").value = rq.catatan || "";
 
       const itemsWrap = document.getElementById("edit-req-items-wrap");
       itemsWrap.innerHTML = "";
       const items = Array.isArray(rq.req_items) ? rq.req_items : [];
       if (items.length) {
-        items.forEach((it) => addEditRequestItemRow(it.record_id, it.qty_requested, it.item_qr_token, it.text_print || ""));
+        items.forEach((it) => addEditRequestItemRow(it.record_id, it.qty_requested, it.item_qr_token));
       } else {
-        addEditRequestItemRow("", 1, "", "");
+        addEditRequestItemRow("", 1, "");
       }
 
       document.getElementById("edit-req-modal").style.display = "flex";
@@ -838,7 +806,6 @@
         .map((row) => ({
           record_id: row.querySelector(".edit-item-record").value,
           qty: Math.max(1, parseInt(row.querySelector(".edit-item-qty").value, 10) || 1),
-          text_print: row.querySelector(".edit-item-text-print").value.trim(),
           item_qr_token: row.dataset.qrToken || ""
         }))
         .filter((it) => it.record_id);
@@ -860,6 +827,7 @@
           gedung_id: document.getElementById("edit-req-gedung").value,
           line_id: document.getElementById("edit-req-line").value,
           lokasi_id: document.getElementById("edit-req-lokasi").value,
+          text_print: document.getElementById("edit-req-text-print").value.trim(),
           catatan: document.getElementById("edit-req-catatan").value.trim(),
           items
         }, "POST");
@@ -894,8 +862,7 @@
 
       const items = DRAFT_ITEMS.map((it) => ({
         record_id: it.record_id,
-        qty: Math.max(1, parseInt(it.qty, 10) || 1),
-        text_print: String(it.text_print || "").trim()
+        qty: Math.max(1, parseInt(it.qty, 10) || 1)
       }));
 
       const res = await callApi("create_request", {
@@ -906,13 +873,15 @@
         gedung_id: document.getElementById("req-gedung").value,
         line_id: document.getElementById("req-line").value,
         lokasi_id: document.getElementById("req-lokasi").value,
-        catatan: document.getElementById("req-catatan").value
+        text_print: document.getElementById("req-text-print").value.trim(),
+        catatan: document.getElementById("req-catatan").value.trim()
       }, "POST");
 
       if (res.message) showFlash(res.message);
       if (res.ok) {
         DRAFT_ITEMS = [];
         renderDraftItemsList();
+        document.getElementById("req-text-print").value = "";
         document.getElementById("req-catatan").value = "";
         await loadQrData();
       }
