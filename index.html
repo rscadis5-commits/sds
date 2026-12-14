@@ -31,6 +31,7 @@
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-green { background: #16a34a; }
     .btn-green:hover { background: #15803d; }
     .btn-red { background: #dc2626; }
@@ -131,6 +132,23 @@
         </thead>
         <tbody id="tbody-records"></tbody>
       </table>
+
+      <div class="inline no-print" style="justify-content:space-between; margin-top:12px;">
+        <div class="inline">
+          <label class="muted" for="sds-per-page">Tampilkan per halaman:</label>
+          <select id="sds-per-page" onchange="changeSdsPageSize(this.value)">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="muted" id="sds-page-info"></span>
+        </div>
+        <div class="inline">
+          <button type="button" id="btn-sds-prev" class="btn btn-gray" onclick="goToSdsPage(sdsCurrentPage - 1)">Sebelumnya</button>
+          <button type="button" id="btn-sds-next" class="btn btn-gray" onclick="goToSdsPage(sdsCurrentPage + 1)">Berikutnya</button>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -145,6 +163,8 @@
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
     let cascadesInitialized = false;
+    let sdsPageSize = 10;
+    let sdsCurrentPage = 1;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -198,14 +218,33 @@
 
     function renderRecords() {
       const canDelete = isAdminRole();
-      document.getElementById("rec-count").textContent = RECORDS.length;
+      const totalItems = RECORDS.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / sdsPageSize));
+      if (sdsCurrentPage > totalPages) sdsCurrentPage = totalPages;
+      if (sdsCurrentPage < 1) sdsCurrentPage = 1;
+
+      const startIdx = (sdsCurrentPage - 1) * sdsPageSize;
+      const endIdx = Math.min(startIdx + sdsPageSize, totalItems);
+      const pageRecords = RECORDS.slice(startIdx, endIdx);
+
+      document.getElementById("rec-count").textContent = totalItems;
+      document.getElementById("sds-page-info").textContent =
+        totalItems === 0
+          ? "Menampilkan 0 data"
+          : `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} data (Hal ${sdsCurrentPage}/${totalPages})`;
+
+      const prevBtn = document.getElementById("btn-sds-prev");
+      const nextBtn = document.getElementById("btn-sds-next");
+      if (prevBtn) prevBtn.disabled = sdsCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = sdsCurrentPage >= totalPages;
+
       const tbody = document.getElementById("tbody-records");
-      if (!RECORDS.length) {
+      if (!pageRecords.length) {
         tbody.innerHTML = `<tr><td colspan="9">Tidak ada data SDS yang cocok.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = RECORDS.map((r) => {
+      tbody.innerHTML = pageRecords.map((r) => {
         const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
         const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
         const docLink = r.file_url
@@ -228,6 +267,18 @@
             <td class="no-print">${delBtn}</td>
           </tr>`;
       }).join("");
+    }
+
+    function goToSdsPage(page) {
+      sdsCurrentPage = page;
+      renderRecords();
+    }
+
+    function changeSdsPageSize(val) {
+      const parsed = parseInt(val, 10);
+      sdsPageSize = parsed > 0 ? parsed : 10;
+      sdsCurrentPage = 1;
+      renderRecords();
     }
 
     function getCurrentFilters() {
@@ -270,6 +321,7 @@
     function resetSdsFilter() {
       document.getElementById("form-filter-sds").reset();
       setupAllCascades(MASTERS);
+      sdsCurrentPage = 1;
       loadBootstrap();
     }
 
@@ -489,6 +541,7 @@
 
     document.getElementById("form-filter-sds").addEventListener("submit", (e) => {
       e.preventDefault();
+      sdsCurrentPage = 1;
       loadBootstrap();
     });
 
