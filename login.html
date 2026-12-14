@@ -213,7 +213,9 @@
           return;
         }
         saveLoginSession(res.token, res.user);
-        window.location.href = "./index.html";
+        const roleStr = String((res.user && res.user.role) || "").trim().toLowerCase();
+        const isAdmin = roleStr === "admin" || roleStr.includes("admin");
+        window.location.href = isAdmin ? "./index.html" : "./generate_qr.html";
       } catch (err) {
         showErr("Terjadi kesalahan saat login: " + (err && err.message ? err.message : String(err)));
       } finally {
