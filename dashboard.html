@@ -152,6 +152,7 @@
       text-decoration: none;
     }
     .btn:hover { background: #0369a1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-gray { background: #7dd3fc; color: #0c4a6e; }
     .btn-gray:hover { background: #38bdf8; color: #ffffff; }
     .muted { color: #0284c7; font-size: 12px; }
@@ -317,6 +318,23 @@
         </thead>
         <tbody id="tbody-dashboard"></tbody>
       </table>
+
+      <div class="inline no-print" style="justify-content:space-between; margin-top:12px;">
+        <div class="inline">
+          <label class="muted" for="dash-per-page">Tampilkan per halaman:</label>
+          <select id="dash-per-page" onchange="changeDashPageSize(this.value)">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="muted" id="dash-page-info"></span>
+        </div>
+        <div class="inline">
+          <button type="button" id="btn-dash-prev" class="btn btn-gray" onclick="goToDashPage(dashCurrentPage - 1)">Sebelumnya</button>
+          <button type="button" id="btn-dash-next" class="btn btn-gray" onclick="goToDashPage(dashCurrentPage + 1)">Berikutnya</button>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -329,6 +347,8 @@
     let RECORDS = [];
     let REQUESTS = [];
     let cascadesInitialized = false;
+    let dashPageSize = 10;
+    let dashCurrentPage = 1;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -656,17 +676,35 @@
 
       renderBars("chart-plant-wrap", plantEntries);
 
-      document.getElementById("dash-table-count").textContent = filtered.length;
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / dashPageSize));
+      if (dashCurrentPage > totalPages) dashCurrentPage = totalPages;
+      if (dashCurrentPage < 1) dashCurrentPage = 1;
+
+      const startIdx = (dashCurrentPage - 1) * dashPageSize;
+      const endIdx = Math.min(startIdx + dashPageSize, totalItems);
+      const pageRows = filtered.slice(startIdx, endIdx);
+
+      document.getElementById("dash-table-count").textContent = totalItems;
       document.getElementById("dash-table-note").textContent =
         `Master Item: ${masterRows.length} | Request Item: ${reqRows.length}`;
+      document.getElementById("dash-page-info").textContent =
+        totalItems === 0
+          ? "Menampilkan 0 data"
+          : `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} data (Hal ${dashCurrentPage}/${totalPages})`;
+
+      const prevBtn = document.getElementById("btn-dash-prev");
+      const nextBtn = document.getElementById("btn-dash-next");
+      if (prevBtn) prevBtn.disabled = dashCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = dashCurrentPage >= totalPages;
 
       const tbody = document.getElementById("tbody-dashboard");
-      if (!filtered.length) {
+      if (!pageRows.length) {
         tbody.innerHTML = `<tr><td colspan="10">Tidak ada data yang cocok dengan filter.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered
+      tbody.innerHTML = pageRows
         .map((r, idx) => {
           const isReq = r.sumber_data === "Request SDS";
           const badgeCls = isReq ? "badge badge-req" : "badge badge-item";
@@ -678,7 +716,7 @@
 
           return `
             <tr>
-              <td>${idx + 1}</td>
+              <td>${startIdx + idx + 1}</td>
               <td><span class="${badgeCls}">${escapeHtml(r.sumber_data)}</span></td>
               <td>${escapeHtml(r.kode_referensi)}</td>
               <td><strong>${escapeHtml(r.nama_bahan)}</strong></td>
@@ -692,6 +730,18 @@
           `;
         })
         .join("");
+    }
+
+    function goToDashPage(page) {
+      dashCurrentPage = page;
+      renderDashboard();
+    }
+
+    function changeDashPageSize(val) {
+      const parsed = parseInt(val, 10);
+      dashPageSize = parsed > 0 ? parsed : 10;
+      dashCurrentPage = 1;
+      renderDashboard();
     }
 
     async function loadDashboardData() {
@@ -723,19 +773,22 @@
     function resetDashboardFilter() {
       document.getElementById("form-filter-dash").reset();
       setupDashboardCascades(MASTERS);
+      dashCurrentPage = 1;
       renderDashboard();
     }
 
     document.getElementById("form-filter-dash").addEventListener("submit", (e) => {
       e.preventDefault();
+      dashCurrentPage = 1;
       renderDashboard();
     });
 
-    document.getElementById("d-sumber").addEventListener("change", renderDashboard);
+    document.getElementById("d-sumber").addEventListener("change", () => {
+      dashCurrentPage = 1;
+      renderDashboard();
+    });
 
     loadDashboardData();
   </script>
 </body>
 </html>
-
-Simpan sebagai `dashboard.html`, *upload* ulang ke GitHub Pages, lalu lakukan *hard refresh* (`Ctrl + F5`).
