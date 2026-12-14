@@ -614,11 +614,14 @@
       const canDelete = isAdminRole();
       const facText = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
       const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
-      const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
+
+      const reqToken = String(rq.qr_token || "").trim();
+      const reqQrVal = String(rq.qr_payload || rq.scan_url || (reqToken ? buildScanUrl_("req", reqToken) : "") || reqToken).trim();
+
       const printTexts = getRequestPrintTexts(rq);
       const printTextHtml = printTexts.length
         ? printTexts.map((t) => `<div>${escapeHtml(t)}</div>`).join("")
-        : `<div>-</div>`;
+        : `<div>${escapeHtml(rq.request_code || "-")}</div>`;
 
       if (printOnly) {
         return `
