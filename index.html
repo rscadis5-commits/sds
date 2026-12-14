@@ -426,40 +426,111 @@
 
     function basicTranslateToId_(text) {
       let out = String(text || "");
+      if (!out || out === "-") return "-";
       const dictionary = [
         [/\bDanger\b/gi, "Bahaya"],
         [/\bWarning\b/gi, "Awas"],
         [/\bFlammable liquid and vapour\b/gi, "Cairan dan uap mudah menyala"],
+        [/\bHighly flammable liquid and vapour\b/gi, "Cairan dan uap sangat mudah menyala"],
+        [/\bExtremely flammable\b/gi, "Sangat mudah menyala"],
         [/\bCauses serious eye irritation\b/gi, "Menyebabkan iritasi mata serius"],
+        [/\bCauses serious eye damage\b/gi, "Menyebabkan kerusakan mata serius"],
         [/\bCauses skin irritation\b/gi, "Menyebabkan iritasi kulit"],
+        [/\bCauses severe skin burns and eye damage\b/gi, "Menyebabkan luka bakar kulit parah dan kerusakan mata"],
+        [/\bMay cause an allergic skin reaction\b/gi, "Dapat menyebabkan reaksi alergi pada kulit"],
+        [/\bMay cause respiratory irritation\b/gi, "Dapat menyebabkan iritasi pernapasan"],
+        [/\bMay cause drowsiness or dizziness\b/gi, "Dapat menyebabkan kantuk atau pusing"],
         [/\bHarmful if swallowed\b/gi, "Berbahaya jika tertelan"],
+        [/\bToxic if swallowed\b/gi, "Beracun jika tertelan"],
         [/\bHarmful if inhaled\b/gi, "Berbahaya jika terhirup"],
+        [/\bToxic if inhaled\b/gi, "Beracun jika terhirup"],
+        [/\bHarmful in contact with skin\b/gi, "Berbahaya jika terkena kulit"],
+        [/\bToxic to aquatic life\b/gi, "Beracun bagi kehidupan akuatik"],
+        [/\bHarmful to aquatic life\b/gi, "Berbahaya bagi kehidupan akuatik"],
         [/\bKeep container tightly closed\b/gi, "Simpan wadah tertutup rapat"],
+        [/\bKeep away from heat, hot surfaces, sparks, open flames and other ignition sources\b/gi, "Jauhkan dari panas, permukaan panas, percikan api, nyala api terbuka, dan sumber penyulutan lainnya"],
+        [/\bNo smoking\b/gi, "Dilarang merokok"],
         [/\bStore in a well-ventilated place\b/gi, "Simpan di tempat yang berventilasi baik"],
+        [/\bKeep cool\b/gi, "Simpan di tempat sejuk"],
         [/\bWear protective gloves\b/gi, "Kenakan sarung tangan pelindung"],
         [/\bWear eye protection\b/gi, "Kenakan pelindung mata"],
+        [/\bWear protective clothing\b/gi, "Kenakan pakaian pelindung"],
+        [/\bIF ON SKIN: Wash with plenty of water\b/gi, "JIKA TERKENA KULIT: Cuci dengan air yang banyak"],
+        [/\bIF IN EYES: Rinse cautiously with water for several minutes\b/gi, "JIKA TERKENA MATA: Bilas dengan hati-hati dengan air selama beberapa menit"],
+        [/\bIF SWALLOWED: Rinse mouth. Do NOT induce vomiting\b/gi, "JIKA TERTELAN: Kumur mulut. JANGAN rangsang muntah"],
+        [/\bIF INHALED: Remove person to fresh air and keep comfortable for breathing\b/gi, "JIKA TERHIRUP: Pindahkan korban ke udara segar dan jaga agar tetap nyaman bernapas"],
+        [/\bCall a POISON CENTER or doctor\b/gi, "Hubungi PUSAT INFORMASI KERACUNAN atau dokter"],
+        [/\bGet medical advice\/attention\b/gi, "Dapatkan saran/perhatian medis"],
         [/\bRespiratory protection\b/gi, "Perlindungan pernapasan"],
         [/\bHand protection\b/gi, "Perlindungan tangan"],
         [/\bEye protection\b/gi, "Perlindungan mata"],
+        [/\bSkin and body protection\b/gi, "Perlindungan kulit dan tubuh"],
         [/\bSkin protection\b/gi, "Perlindungan kulit"],
         [/\bFirst-aid measures\b/gi, "Tindakan pertolongan pertama"],
         [/\bFire-fighting measures\b/gi, "Tindakan penanggulangan kebakaran"],
         [/\bAccidental release measures\b/gi, "Tindakan terhadap tumpahan dan kebocoran"],
         [/\bHandling and storage\b/gi, "Penanganan dan penyimpanan"],
+        [/\bExposure controls\/personal protection\b/gi, "Pengendalian paparan/perlindungan diri"],
         [/\bPhysical and chemical properties\b/gi, "Sifat fisika dan kimia"],
         [/\bStability and reactivity\b/gi, "Stabilitas dan reaktivitas"],
         [/\bToxicological information\b/gi, "Informasi toksikologi"],
         [/\bEcological information\b/gi, "Informasi ekologi"],
         [/\bDisposal considerations\b/gi, "Pertimbangan pembuangan limbah"],
+        [/\bTransport information\b/gi, "Informasi transportasi"],
         [/\bRegulatory information\b/gi, "Informasi peraturan"],
         [/\bOther information\b/gi, "Informasi lainnya"],
+        [/\bExtinguishing media\b/gi, "Media pemadam kebakaran"],
+        [/\bFlash point\b/gi, "Titik nyala"],
+        [/\bBoiling point\b/gi, "Titik didih"],
+        [/\bMelting point\b/gi, "Titik leleh"],
+        [/\bSolubility in water\b/gi, "Kelarutan dalam air"],
+        [/\bVapor pressure\b/gi, "Tekanan uap"],
+        [/\bRelative density\b/gi, "Densitas relatif"],
+        [/\bAppearance\b/gi, "Tampilan"],
+        [/\bOdor\b/gi, "Bau"],
+        [/\bpH\b/g, "pH"],
         [/\bNot applicable\b/gi, "Tidak berlaku"],
-        [/\bNo data available\b/gi, "Data tidak tersedia"]
+        [/\bNot regulated\b/gi, "Tidak diatur"],
+        [/\bNo data available\b/gi, "Data tidak tersedia"],
+        [/\bNone\b/gi, "Tidak ada"],
+        [/\bWater\b/gi, "Air"],
+        [/\bFoam\b/gi, "Busa"],
+        [/\bDry chemical powder\b/gi, "Serbuk kimia kering"],
+        [/\bCarbon dioxide\b/gi, "Karbon dioksida"],
+        [/\bSand or earth\b/gi, "Pasir atau tanah"],
+        [/\bVentilation\b/gi, "Ventilasi"],
+        [/\bGloves\b/gi, "Sarung tangan"],
+        [/\bGoggles\b/gi, "Kacamata pelindung (goggles)"],
+        [/\bMask\b/gi, "Masker"],
+        [/\bRespirator\b/gi, "Respirator"]
       ];
       dictionary.forEach(([rx, rep]) => {
         out = out.replace(rx, rep);
       });
       return out.trim() || "-";
+    }
+
+    function translateDraftFieldsToId_(obj) {
+      const target = Object.assign({}, obj);
+      const textKeys = [
+        "kata_sinyal", "pernyataan_bahaya", "seksi_3_komposisi", "seksi_4_p3k",
+        "seksi_5_kebakaran", "seksi_6_tumpahan", "penanganan", "penyimpanan",
+        "apd_napas", "apd_tangan", "apd_mata", "apd_kulit",
+        "seksi_9_fisik_kimia", "seksi_10_stabilitas", "seksi_11_toksikologi",
+        "seksi_12_ekologi", "seksi_13_limbah", "transport_imdg",
+        "seksi_15_peraturan", "seksi_16_lainnya"
+      ];
+      textKeys.forEach((k) => {
+        if (target[k] && target[k] !== "-") {
+          target[k] = basicTranslateToId_(target[k]);
+        }
+      });
+      if (/danger|bahaya/i.test(String(target.kata_sinyal || ""))) {
+        target.kata_sinyal = "Bahaya";
+      } else if (/warning|awas/i.test(String(target.kata_sinyal || ""))) {
+        target.kata_sinyal = "Awas";
+      }
+      return target;
     }
 
     function detectDetectedSections_(pdfText) {
@@ -520,7 +591,7 @@
       const sec15 = extractSectionChunk_(clean, 15, 360);
       const sec16 = extractSectionChunk_(clean, 16, 360);
 
-      return {
+      return translateDraftFieldsToId_({
         nama_bahan: parsedName !== "-" ? parsedName : fallbackName,
         kode_produk: pick([
           /(?:product\s*code|item\s*code|kode\s*produk(?:\s*bahan\s*kimia)?)\s*[:\-]?\s*([A-Za-z0-9\-_/.]{2,50})/i
@@ -571,7 +642,7 @@
         seksi_15_peraturan: sec15,
         seksi_16_lainnya: sec16,
         sections_map: Object.assign({}, DEFAULT_FIELD_SECTIONS)
-      };
+      });
     }
 
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
@@ -603,7 +674,7 @@
       const parsed = JSON.parse(rawText);
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
-      return Object.assign(base, parsed, { sections_map: mergedSections });
+      return translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
     }
 
     async function parsePdfFileToTemplate_(file, apiKey) {
@@ -643,21 +714,23 @@
             seksi_16_lainnya: "-",
             sections_map: Object.assign({}, DEFAULT_FIELD_SECTIONS)
           },
-          detectedSections: []
+          detectedSections: [],
+          sourceMode: "PDF tanpa layer teks (Scan) — perlu input/edit manual"
         };
       }
 
       if (apiKey) {
         try {
           const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey);
-          return { parsed: gemRes, detectedSections };
+          return { parsed: gemRes, detectedSections, sourceMode: "Terjemahan Gemini AI (16 Seksi)" };
         } catch (err) {
-          console.warn("Gemini translation fallback ke heuristic:", err);
+          console.warn("Gemini translation fallback ke kamus lokal:", err);
         }
       }
       return {
         parsed: heuristicMapPdfTextToTemplate_(pdfText, fallbackName),
-        detectedSections
+        detectedSections,
+        sourceMode: "Kamus Lokal Bahasa Indonesia (16 Seksi)"
       };
     }
 
@@ -1133,7 +1206,7 @@
             filename: f.name,
             mime: f.type || "application/pdf",
             base64: await fileToBase64(f),
-            sourceMode: apiKey ? "Gemini + Template ID (16 Seksi)" : "Ekstraksi Lokal ID (16 Seksi)",
+            sourceMode: info.sourceMode,
             parsed: info.parsed,
             detectedSections: info.detectedSections
           };
