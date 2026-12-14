@@ -45,7 +45,7 @@
     th { background: #e0f2fe; color: #0369a1; }
     .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
     .draft-box { background: #f8fcff; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px; margin-top: 12px; }
-    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
     .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
     .qr-box { display: inline-flex; align-items: center; justify-content: center; width: 148px; height: 148px; background: #fff; border: 1px solid #e0f2fe; padding: 4px; border-radius: 6px; }
     .qr-box img, .qr-box canvas { max-width: 140px; max-height: 140px; width: auto; height: auto; }
@@ -309,17 +309,6 @@
       const kode = String(rec.kode_produk || "").trim();
       if (nama && kode && kode !== "-") return `${nama} (${kode})`;
       return nama || kode || "-";
-    }
-
-    function getItemPrintText(it = {}, recMap = new Map()) {
-      if (it && it.text_print !== undefined && String(it.text_print).trim() !== "") {
-        return String(it.text_print).trim();
-      }
-      const rec = recMap.get(String(it.record_id || "")) || {};
-      return getDefaultPrintText({
-        nama_bahan: it.nama_bahan || rec.nama_bahan,
-        kode_produk: it.kode_produk || rec.kode_produk
-      });
     }
 
     function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
@@ -602,11 +591,15 @@
     }
 
     function getRequestPrintTexts(rq) {
-      const recMap = new Map((ALL_RECORDS || []).map((r) => [String(r.id), r]));
       const items = Array.isArray(rq.req_items) ? rq.req_items : [];
-      return items
-        .map((it) => getItemPrintText(it, recMap))
-        .filter((txt) => String(txt || "").trim() !== "");
+      const customTexts = items
+        .map((it) => String((it && it.text_print) || "").trim())
+        .filter((txt) => txt !== "");
+
+      if (customTexts.length) {
+        return customTexts;
+      }
+      return rq && rq.request_code ? [String(rq.request_code).trim()] : [];
     }
 
     function buildRequestCardHtml(rq, opts = {}) {
