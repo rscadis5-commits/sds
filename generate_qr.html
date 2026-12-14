@@ -495,20 +495,6 @@
       const orgText = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
       const reqQrVal = rq.qr_payload || rq.scan_url || rq.qr_token || "";
 
-      const itemsHtml = (rq.req_items || []).map((it) => {
-        const itemQrVal = it.qr_payload || it.scan_url || it.item_qr_token || "";
-        return `
-          <div class="qr-card">
-            <div class="qr-box" data-qr="${escapeHtml(itemQrVal)}"></div>
-            <div class="qr-meta">
-              <strong>${escapeHtml(it.nama_bahan)}</strong> (${escapeHtml(it.kode_produk)})<br/>
-              Qty: ${escapeHtml(it.qty_requested)} | Sinyal: ${escapeHtml(it.kata_sinyal)}<br/>
-              Token: ${escapeHtml(it.item_qr_token)}<br/>
-              ${!printOnly && it.scan_url ? `<a href="${escapeHtml(it.scan_url)}" target="_blank" rel="noopener">Buka Scan Item</a>` : ""}
-            </div>
-          </div>`;
-      }).join("");
-
       const actionsHtml = printOnly ? "" : `
         <div class="inline no-print">
           <button type="button" class="btn" onclick="printSingleRequestQr(${rq.id})">Print QR</button>
@@ -537,7 +523,6 @@
                 Token: ${escapeHtml(rq.qr_token)}
               </div>
             </div>
-            ${itemsHtml}
           </div>
         </div>`;
     }
