@@ -548,9 +548,7 @@
     }
 
     function getGeminiConfig_() {
-      const apiKey = String((geminiKeyInput && geminiKeyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "")
-        .replace(/\s+/g, "")
-        .trim();
+      const apiKey = String((geminiKeyInput && geminiKeyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "").trim();
       const selectedModel = String((geminiModelSelect && geminiModelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
       if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
       return { apiKey, selectedModel };
@@ -987,8 +985,10 @@
     }
 
     function buildGeminiUrl_(pathAndQuery) {
-      const cleanPath = String(pathAndQuery || "").replace(/^\/+/, "");
-      return "https://" + "[generativelanguage.googleapis.com/](https://generativelanguage.googleapis.com/)" + cleanPath;
+      const cleanPath = String(pathAndQuery || "")
+        .replace(/^\[+|\]+$/g, "")
+        .replace(/^\/+/, "");
+      return "[https://generativelanguage.googleapis.com/](https://generativelanguage.googleapis.com/)" + cleanPath;
     }
 
     async function parseGeminiHttpResponse_(resp, contextLabel = "Gemini API") {
@@ -1021,7 +1021,8 @@
     }
 
     async function callGeminiModel_(modelName, prompt, apiKey) {
-      const url = buildGeminiUrl_("v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey));
+      const cleanKey = String(apiKey || "").trim();
+      const url = buildGeminiUrl_("v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(cleanKey));
       const resp = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1171,7 +1172,8 @@
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const url = buildGeminiUrl_("v1beta/models?key=" + encodeURIComponent(apiKey));
+      const cleanKey = String(apiKey || "").trim();
+      const url = buildGeminiUrl_("v1beta/models?key=" + encodeURIComponent(cleanKey));
       const resp = await fetch(url);
       const data = await parseGeminiHttpResponse_(resp, "ListModels");
       const models = Array.isArray(data.models) ? data.models : [];
