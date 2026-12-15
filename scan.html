@@ -662,10 +662,10 @@
 
       return `
         <div class="tab-bar" role="tablist">
-          <button type="button" class="tab-btn active" onclick="switchScanTab('${scopePrefix}', 'ringkasan', this)">Ringkasan &amp; APD</button>
+          <button type="button" class="tab-btn active" onclick="switchScanTab('${scopePrefix}', 'all', this)">Semua</button>
+          <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 'ringkasan', this)">Ringkasan &amp; APD</button>
           <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 's3_8', this)">Seksi 3–8</button>
           <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 's9_16', this)">Seksi 9–16</button>
-          <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 'all', this)">Semua</button>
         </div>
 
         <div class="tab-panel active" data-tab="ringkasan">
@@ -687,7 +687,7 @@
           </div>
         </div>
 
-        <div class="tab-panel" data-tab="s3_8">
+        <div class="tab-panel active" data-tab="s3_8">
           <div class="kv-grid-2">
             ${kvBox("Seksi 3 — Komposisi", it.seksi_3_komposisi)}
             ${kvBox("Seksi 4 — P3K", it.seksi_4_p3k)}
@@ -698,7 +698,7 @@
           </div>
         </div>
 
-        <div class="tab-panel" data-tab="s9_16">
+        <div class="tab-panel active" data-tab="s9_16">
           <div class="kv-grid-2">
             ${kvBox("Seksi 9 — Fisik & Kimia", it.seksi_9_fisik_kimia)}
             ${kvBox("Seksi 10 — Stabilitas", it.seksi_10_stabilitas)}
