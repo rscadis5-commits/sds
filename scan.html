@@ -207,6 +207,143 @@
       font-weight: 600;
       text-decoration: underline;
     }
+    .mobile-summary-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: #ffffff;
+      border: 1px solid #7dd3fc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 12px rgba(3, 105, 161, 0.1);
+    }
+    .summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .summary-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0c4a6e;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .signal-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+      white-space: nowrap;
+    }
+    .signal-danger {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+    .signal-warning {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+      margin: 10px 0 12px;
+      scrollbar-width: none;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .kv-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 480px) {
+      .kv-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .kv-box {
+      background: #ffffff;
+      border: 1px solid #e0f2fe;
+      border-radius: 8px;
+      padding: 8px 10px;
+      overflow-wrap: anywhere;
+    }
+    .kv-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0284c7;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      margin-bottom: 2px;
+    }
+    .kv-val {
+      font-size: 13px;
+      color: #0c4a6e;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+    .item-acc-card {
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .item-acc-head {
+      width: 100%;
+      background: #f0f9ff;
+      border: 0;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      color: #0c4a6e;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .item-acc-body {
+      display: none;
+      padding: 10px 12px;
+      border-top: 1px solid #e0f2fe;
+    }
+    .item-acc-card.open .item-acc-body {
+      display: block;
+    }
 
     @media (max-width: 640px) {
       body {
@@ -490,6 +627,96 @@
       return `<a href="${safeEscape(url)}" target="_blank" rel="noopener" class="doc-link">${safeEscape(label || "Buka Dokumen")}</a>`;
     }
 
+    function signalBadgeClass(signalText) {
+      const s = String(signalText || "").toLowerCase();
+      if (s.includes("bahaya") || s.includes("danger")) return "signal-pill signal-danger";
+      if (s.includes("awas") || s.includes("warning")) return "signal-pill signal-warning";
+      return "signal-pill";
+    }
+
+    function kvBox(label, value) {
+      return `
+        <div class="kv-box">
+          <div class="kv-label">${safeEscape(label)}</div>
+          <div class="kv-val">${safeEscape(value && String(value).trim() ? value : "-")}</div>
+        </div>
+      `;
+    }
+
+    function switchScanTab(containerId, tabKey, btnEl) {
+      const root = document.getElementById(containerId);
+      if (!root) return;
+      root.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      root.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", tabKey === "all" || p.dataset.tab === tabKey);
+      });
+    }
+
+    function buildItemSectionsHtml(it, scopePrefix) {
+      const areaText = [it.nama_plant, it.nama_gedung, it.nama_line, it.nama_lokasi].filter(Boolean).join(" / ") || "-";
+      const skorText = `H: ${it.skor_kesehatan || "-"} | F: ${it.skor_kebakaran || "-"} | R: ${it.skor_reaktivitas || "-"}`;
+      const docCell = it.file_url
+        ? renderDocLink(it.file_url, it.source_pdf || "Buka Dokumen PDF")
+        : safeEscape(it.source_pdf || "-");
+
+      return `
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" onclick="switchScanTab('${scopePrefix}', 'ringkasan', this)">Ringkasan &amp; APD</button>
+          <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 's3_8', this)">Seksi 3–8</button>
+          <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 's9_16', this)">Seksi 9–16</button>
+          <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 'all', this)">Semua</button>
+        </div>
+
+        <div class="tab-panel active" data-tab="ringkasan">
+          <div class="kv-grid-2">
+            ${kvBox("Kode Produk", it.kode_produk)}
+            ${kvBox("Qty Diminta", it.qty_requested || 1)}
+            ${kvBox("Supplier", it.supplier)}
+            ${kvBox("Skor Bahaya (H/F/R)", skorText)}
+          </div>
+          <div class="kv-grid-2">
+            ${kvBox("APD Pernapasan", it.apd_napas)}
+            ${kvBox("APD Tangan", it.apd_tangan)}
+            ${kvBox("APD Mata", it.apd_mata)}
+            ${kvBox("APD Kulit", it.apd_kulit)}
+          </div>
+          <div class="kv-grid-2">
+            ${kvBox("Pernyataan Bahaya", it.pernyataan_bahaya)}
+            ${kvBox("Area Fasilitas", areaText)}
+          </div>
+        </div>
+
+        <div class="tab-panel" data-tab="s3_8">
+          <div class="kv-grid-2">
+            ${kvBox("Seksi 3 — Komposisi", it.seksi_3_komposisi)}
+            ${kvBox("Seksi 4 — P3K", it.seksi_4_p3k)}
+            ${kvBox("Seksi 5 — Kebakaran", it.seksi_5_kebakaran)}
+            ${kvBox("Seksi 6 — Tumpahan", it.seksi_6_tumpahan)}
+            ${kvBox("Seksi 7a — Penanganan", it.penanganan)}
+            ${kvBox("Seksi 7b — Penyimpanan", it.penyimpanan)}
+          </div>
+        </div>
+
+        <div class="tab-panel" data-tab="s9_16">
+          <div class="kv-grid-2">
+            ${kvBox("Seksi 9 — Fisik & Kimia", it.seksi_9_fisik_kimia)}
+            ${kvBox("Seksi 10 — Stabilitas", it.seksi_10_stabilitas)}
+            ${kvBox("Seksi 11 — Toksikologi", it.seksi_11_toksikologi)}
+            ${kvBox("Seksi 12 — Ekologi", it.seksi_12_ekologi)}
+            ${kvBox("Seksi 13 — Limbah", it.seksi_13_limbah)}
+            ${kvBox("Seksi 14 — Transport IMDG", it.transport_imdg || "N/A")}
+            ${kvBox("Seksi 15 — Peraturan", it.seksi_15_peraturan)}
+            ${kvBox("Seksi 16 — Lainnya", it.seksi_16_lainnya)}
+          </div>
+          <div class="kv-box">
+            <div class="kv-label">Dokumen SDS</div>
+            <div class="kv-val">${docCell}</div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderQrResult(data) {
       const wrap = document.getElementById("qr-result");
       if (!data || !data.ok) {
@@ -504,54 +731,46 @@
       if (data.mode === "request" && data.req) {
         const rq = data.req;
         const items = Array.isArray(data.items) ? data.items : [];
-        const rowsHtml = items.length
+        const areaReq = [rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-";
+        const orgReq = [rq.nama_divisi, rq.nama_departemen].filter(Boolean).join(" / ") || "-";
+
+        const itemsAccordionHtml = items.length
           ? items.map((it, i) => {
-              const docCell = it.file_url
-                ? renderDocLink(it.file_url, it.source_pdf || "Lihat PDF")
-                : safeEscape(it.source_pdf || "-");
+              const cardId = `req-item-acc-${i}`;
+              const scopeId = `req-item-scope-${i}`;
+              const openCls = i === 0 ? " open" : "";
               return `
-                <tr>
-                  <td data-label="#">${i + 1}</td>
-                  <td data-label="Nama Bahan"><strong>${safeEscape(it.nama_bahan || "-")}</strong></td>
-                  <td data-label="Kode">${safeEscape(it.kode_produk || "-")}</td>
-                  <td data-label="Qty">${safeEscape(it.qty_requested || 1)}</td>
-                  <td data-label="Sinyal">${safeEscape(it.kata_sinyal || "-")}</td>
-                  <td data-label="Seksi 3–6"><strong>3:</strong> ${safeEscape(it.seksi_3_komposisi || "-")}<br/><strong>4:</strong> ${safeEscape(it.seksi_4_p3k || "-")}<br/><strong>5:</strong> ${safeEscape(it.seksi_5_kebakaran || "-")}<br/><strong>6:</strong> ${safeEscape(it.seksi_6_tumpahan || "-")}</td>
-                  <td data-label="Seksi 7–8"><strong>7a:</strong> ${safeEscape(it.penanganan || "-")}<br/><strong>7b:</strong> ${safeEscape(it.penyimpanan || "-")}<br/><strong>8:</strong> ${safeEscape([it.apd_napas, it.apd_tangan, it.apd_mata, it.apd_kulit].filter((x)=>x&&x!=="-").join(" / ") || "-")}</td>
-                  <td data-label="Seksi 9–16"><strong>9:</strong> ${safeEscape(it.seksi_9_fisik_kimia || "-")}<br/><strong>10:</strong> ${safeEscape(it.seksi_10_stabilitas || "-")}<br/><strong>11:</strong> ${safeEscape(it.seksi_11_toksikologi || "-")}<br/><strong>12:</strong> ${safeEscape(it.seksi_12_ekologi || "-")}<br/><strong>13:</strong> ${safeEscape(it.seksi_13_limbah || "-")}<br/><strong>14:</strong> ${safeEscape(it.transport_imdg || "N/A")}<br/><strong>15:</strong> ${safeEscape(it.seksi_15_peraturan || "-")}<br/><strong>16:</strong> ${safeEscape(it.seksi_16_lainnya || "-")}</td>
-                  <td data-label="Dokumen SDS">${docCell}</td>
-                </tr>
+                <div class="item-acc-card${openCls}" id="${cardId}">
+                  <button type="button" class="item-acc-head" onclick="document.getElementById('${cardId}').classList.toggle('open')">
+                    <span>#${i + 1} ${safeEscape(it.nama_bahan || "-")} <span class="muted">(${safeEscape(it.kode_produk || "-")} · Qty ${safeEscape(it.qty_requested || 1)})</span></span>
+                    <span class="${signalBadgeClass(it.kata_sinyal)}">${safeEscape(it.kata_sinyal || "-")}</span>
+                  </button>
+                  <div class="item-acc-body" id="${scopeId}">
+                    ${buildItemSectionsHtml(it, scopeId)}
+                  </div>
+                </div>
               `;
             }).join("")
-          : `<tr><td colspan="9" data-label="Info">Tidak ada item pada request ini.</td></tr>`;
+          : `<div class="kv-box"><div class="kv-val">Tidak ada item pada request ini.</div></div>`;
 
         wrap.style.display = "block";
         wrap.innerHTML = `
-          <span class="badge badge-req">QR REQUEST SDS</span>
-          <h4>${safeEscape(rq.request_code || "-")}</h4>
-          <table class="meta-table">
-            <tr><td>Pemohon</td><td>${safeEscape(rq.requester_name || "-")} (${safeEscape(rq.requester_nik || "-")})</td></tr>
-            <tr><td>Divisi / Dept</td><td>${safeEscape(rq.nama_divisi || "-")} / ${safeEscape(rq.nama_departemen || "-")}</td></tr>
-            <tr><td>Area Fasilitas</td><td>${safeEscape([rq.nama_plant, rq.nama_gedung, rq.nama_line, rq.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
-            <tr><td>Catatan</td><td>${safeEscape(rq.catatan || "-")}</td></tr>
-          </table>
-          <div class="table-wrap">
-            <table class="items-table">
-              <thead>
-                <tr>
-                  <th style="width:42px;">#</th>
-                  <th>Nama Bahan</th>
-                  <th>Kode</th>
-                  <th style="width:56px;">Qty</th>
-                  <th>Sinyal</th>
-                  <th>Seksi 3–6 (Komp/P3K/Api/Tumpahan)</th>
-                  <th>Seksi 7–8 (Penanganan/Simpan/APD)</th>
-                  <th>Seksi 9–16 (Fisik/Stab/Toks/Eko/Limbah/IMDG/Reg/Lain)</th>
-                  <th>Dokumen SDS</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
+          <div class="mobile-summary-bar">
+            <div class="summary-top">
+              <div>
+                <span class="badge badge-req">QR REQUEST SDS</span>
+                <div class="summary-title">${safeEscape(rq.request_code || "-")}</div>
+              </div>
+              <span class="signal-pill">${items.length} Item</span>
+            </div>
+            <div class="muted" style="margin-top:4px;">
+              Pemohon: <strong>${safeEscape(rq.requester_name || "-")}</strong> (${safeEscape(rq.requester_nik || "-")})<br/>
+              Org: ${safeEscape(orgReq)} · Area: ${safeEscape(areaReq)}<br/>
+              Catatan: ${safeEscape(rq.catatan || "-")}
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            ${itemsAccordionHtml}
           </div>
         `;
         return;
@@ -559,37 +778,22 @@
 
       if (data.mode === "item" && data.item) {
         const it = data.item;
+        const scopeId = "single-item-scope";
         wrap.style.display = "block";
         wrap.innerHTML = `
-          <span class="badge badge-item">QR ITEM REQUEST SDS</span>
-          <h4>${safeEscape(it.nama_bahan || "-")} (${safeEscape(it.kode_produk || "-")})</h4>
-          <table class="meta-table">
-            <tr><td>Kode Request</td><td>${safeEscape(it.request_code || "-")}</td></tr>
-            <tr><td>Token Item</td><td>${safeEscape(it.item_qr_token || "-")}</td></tr>
-            <tr><td>Qty Diminta</td><td>${safeEscape(it.qty_requested || 1)}</td></tr>
-            <tr><td>Supplier</td><td>${safeEscape(it.supplier || "-")}</td></tr>
-            <tr><td>Kata Sinyal</td><td><strong>${safeEscape(it.kata_sinyal || "-")}</strong></td></tr>
-            <tr><td>Area Fasilitas</td><td>${safeEscape([it.nama_plant, it.nama_gedung, it.nama_line, it.nama_lokasi].filter(Boolean).join(" / ") || "-")}</td></tr>
-            <tr><td>Pernyataan Bahaya</td><td>${safeEscape(it.pernyataan_bahaya || "-")}</td></tr>
-            <tr><td>Penanganan</td><td>${safeEscape(it.penanganan || "-")}</td></tr>
-            <tr><td>Penyimpanan</td><td>${safeEscape(it.penyimpanan || "-")}</td></tr>
-            <tr><td>Skor (H / F / R)</td><td>${safeEscape(it.skor_kesehatan || "-")} / ${safeEscape(it.skor_kebakaran || "-")} / ${safeEscape(it.skor_reaktivitas || "-")}</td></tr>
-            <tr><td>APD Napas / Tangan</td><td>${safeEscape(it.apd_napas || "-")} / ${safeEscape(it.apd_tangan || "-")}</td></tr>
-            <tr><td>APD Mata / Kulit</td><td>${safeEscape(it.apd_mata || "-")} / ${safeEscape(it.apd_kulit || "-")}</td></tr>
-            <tr><td>Seksi 3 (Komposisi)</td><td>${safeEscape(it.seksi_3_komposisi || "-")}</td></tr>
-            <tr><td>Seksi 4 (P3K)</td><td>${safeEscape(it.seksi_4_p3k || "-")}</td></tr>
-            <tr><td>Seksi 5 (Kebakaran)</td><td>${safeEscape(it.seksi_5_kebakaran || "-")}</td></tr>
-            <tr><td>Seksi 6 (Tumpahan)</td><td>${safeEscape(it.seksi_6_tumpahan || "-")}</td></tr>
-            <tr><td>Seksi 9 (Fisik &amp; Kimia)</td><td>${safeEscape(it.seksi_9_fisik_kimia || "-")}</td></tr>
-            <tr><td>Seksi 10 (Stabilitas)</td><td>${safeEscape(it.seksi_10_stabilitas || "-")}</td></tr>
-            <tr><td>Seksi 11 (Toksikologi)</td><td>${safeEscape(it.seksi_11_toksikologi || "-")}</td></tr>
-            <tr><td>Seksi 12 (Ekologi)</td><td>${safeEscape(it.seksi_12_ekologi || "-")}</td></tr>
-            <tr><td>Seksi 13 (Limbah)</td><td>${safeEscape(it.seksi_13_limbah || "-")}</td></tr>
-            <tr><td>Seksi 14 (Transport IMDG)</td><td>${safeEscape(it.transport_imdg || "N/A")}</td></tr>
-            <tr><td>Seksi 15 (Peraturan)</td><td>${safeEscape(it.seksi_15_peraturan || "-")}</td></tr>
-            <tr><td>Seksi 16 (Lainnya)</td><td>${safeEscape(it.seksi_16_lainnya || "-")}</td></tr>
-            <tr><td>Dokumen SDS</td><td>${renderDocLink(it.file_url, it.source_pdf || "Buka Dokumen")}</td></tr>
-          </table>
+          <div class="mobile-summary-bar" id="${scopeId}">
+            <div class="summary-top">
+              <div>
+                <span class="badge badge-item">QR ITEM SDS</span>
+                <div class="summary-title">${safeEscape(it.nama_bahan || "-")}</div>
+              </div>
+              <span class="${signalBadgeClass(it.kata_sinyal)}">${safeEscape(it.kata_sinyal || "-")}</span>
+            </div>
+            <div class="muted" style="margin-top:4px;">
+              Req: <strong>${safeEscape(it.request_code || "-")}</strong> · Token: ${safeEscape(it.item_qr_token || "-")}
+            </div>
+            ${buildItemSectionsHtml(it, scopeId)}
+          </div>
         `;
       }
     }
