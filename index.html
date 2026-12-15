@@ -74,6 +74,42 @@
     .field-group label { display: block; font-size: 11px; font-weight: 700; color: #0369a1; margin-bottom: 3px; }
     .sec-tag { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 700; margin-left: 4px; }
     .field-group input, .field-group select { width: 100%; box-sizing: border-box; }
+    .ghs-picker-box {
+      margin-top: 10px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .ghs-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .ghs-check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      background: #f8fcff;
+      border: 1px solid #e0f2fe;
+      border-radius: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+    .ghs-check-item input[type="checkbox"] { margin: 0; cursor: pointer; }
+    .ghs-pill {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      margin: 1px 2px 1px 0;
+    }
     @media print {
       .topbar, .no-print { display: none !important; }
       body { background: #fff; }
@@ -125,7 +161,7 @@
           <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
             <div>
               <strong>Preview &amp; Edit Hasil Terjemahan PDF (<span id="pdf-preview-count">0</span> file — Seksi 1 s/d 16)</strong>
-              <div class="muted">Setiap field menampilkan asal seksi PDF/Template. Periksa atau ubah nilai field sebelum menyimpan ke database &amp; Google Drive.</div>
+              <div class="muted">Setiap field menampilkan asal seksi PDF/Template. Periksa atau ubah nilai field &amp; Simbol GHS sebelum menyimpan ke database &amp; Google Drive.</div>
             </div>
             <div class="inline">
               <button type="button" id="btn-save-all-pdf" class="btn btn-green" onclick="saveAllPdfPreviews()">Simpan Semua ke Database</button>
@@ -146,7 +182,7 @@
           <button type="submit" id="btn-import-excel" class="btn">Preview &amp; Ekstrak Excel (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
-          Membaca isi Excel/CSV, memetakan &amp; menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 via Gemini API di atas (otomatis fallback ke parser lokal jika API Key kosong/gagal), lalu menampilkan preview untuk dicek/diedit sebelum simpan.
+          Membaca isi Excel/CSV termasuk rumus <code>=DISPIMG("ID_...",1)</code> &amp; label GHS, memetakan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16, lalu menampilkan preview untuk dicek/diedit sebelum simpan.
         </div>
 
         <!-- PANEL PREVIEW & EDIT HASIL IMPORT EXCEL -->
@@ -154,7 +190,7 @@
           <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
             <div>
               <strong>Preview &amp; Edit Hasil Import Excel (<span id="excel-preview-count">0</span> item — Seksi 1 s/d 16)</strong>
-              <div class="muted">Periksa hasil pemetaan 16 seksi sebelum disimpan ke database &amp; Google Drive.</div>
+              <div class="muted">Periksa hasil pemetaan 16 seksi &amp; Simbol GHS sebelum disimpan ke database &amp; Google Drive.</div>
             </div>
             <div class="inline">
               <button type="button" id="btn-save-all-excel" class="btn btn-green" onclick="saveAllExcelPreviews()">Simpan Semua ke Database</button>
@@ -171,7 +207,7 @@
       <div class="inline no-print" style="justify-content:space-between; margin-bottom:8px;">
         <h3 style="margin:0;">Daftar Data SDS (<span id="rec-count">0</span>)</h3>
         <form id="form-filter-sds" class="inline">
-          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier..." style="width:220px;" />
+          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier / GHS..." style="width:230px;" />
           <select id="f-signal">
             <option value="">Semua Kata Sinyal</option>
             <option value="Bahaya">Bahaya / Danger</option>
@@ -194,6 +230,7 @@
             <th>Kode Produk</th>
             <th>Supplier</th>
             <th>Kata Sinyal</th>
+            <th>Simbol GHS</th>
             <th>Dokumen</th>
             <th class="no-print">Aksi</th>
           </tr>
@@ -232,6 +269,112 @@
     let recCurrentPage = 1;
     let PDF_DRAFTS = [];
     let EXCEL_DRAFTS = [];
+
+    const DEFAULT_GHS_MASTER = [
+      { kode_ghs: "GHS01", nama_simbol: "Eksplosif", dispimg_id: "ID_C615407AA6084C0AB9A8D749DA342CB9", keywords: "eksplosif, explosive, mudah meledak, meledak" },
+      { kode_ghs: "GHS02", nama_simbol: "Mudah Terbakar", dispimg_id: "ID_9153BE7353994A37B866460CA9AB3790", keywords: "mudah terbakar, mudah menyala, flammable, api" },
+      { kode_ghs: "GHS03", nama_simbol: "Pengoksidasi", dispimg_id: "ID_9825F82ABA7D43B29C253285D2047D39", keywords: "pengoksidasi, oxidizing, oksidator" },
+      { kode_ghs: "GHS04", nama_simbol: "Gas Bertekanan", dispimg_id: "ID_2533A2953F4C48CE874CA1243B6FFCB9", keywords: "gas bertekanan, compressed gas, gas di bawah tekanan" },
+      { kode_ghs: "GHS05", nama_simbol: "Korosif", dispimg_id: "ID_4C46572B79554E83BAB49E57B47B2D08", keywords: "korosif, corrosive, korosi" },
+      { kode_ghs: "GHS06", nama_simbol: "Beracun", dispimg_id: "ID_BCB8B2F95298485DA2D8715FC691B50D", keywords: "beracun, toksik, toxic, racun" },
+      { kode_ghs: "GHS07", nama_simbol: "Menyebabkan Iritasi", dispimg_id: "ID_BC3E67B0EC40424CAA86F7A7F9E51B85", keywords: "menyebabkan iritasi, iritasi, irritant, harmful, bahaya akut" },
+      { kode_ghs: "GHS08", nama_simbol: "Bahaya Bagi Kesehatan", dispimg_id: "ID_7E578262C3EB4AEA8BCABCC0BB69DC91", keywords: "bahaya bagi kesehatan, bahaya kesehatan, health hazard, karsinogen" },
+      { kode_ghs: "GHS09", nama_simbol: "Bahaya bagi Lingkungan", dispimg_id: "ID_F725E20581DF4B048C32929F04E6EFAA", keywords: "bahaya bagi lingkungan, bahaya lingkungan, lingkungan, environmental, akuatik" }
+    ];
+
+    let GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+
+    function syncGhsMaster_(mastersObj) {
+      const list = mastersObj && Array.isArray(mastersObj.ghs_symbols) && mastersObj.ghs_symbols.length
+        ? mastersObj.ghs_symbols
+        : DEFAULT_GHS_MASTER;
+      GHS_MASTER = list.map((m) => ({
+        kode_ghs: String(m.kode_ghs || "").trim().toUpperCase(),
+        nama_simbol: String(m.nama_simbol || "").trim(),
+        dispimg_id: String(m.dispimg_id || "").trim(),
+        keywords: String(m.keywords || "").trim()
+      })).filter((m) => m.kode_ghs);
+      if (!GHS_MASTER.length) GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+    }
+
+    function detectGhsCodesFromText_(rawSimbol, textContext) {
+      const validCodes = new Set(GHS_MASTER.map((m) => m.kode_ghs));
+      const matched = [];
+      const add = (code) => {
+        const up = String(code || "").trim().toUpperCase();
+        if (validCodes.has(up) && !matched.includes(up)) matched.push(up);
+      };
+
+      String(rawSimbol || "").split(/[;,|]+/).forEach((part) => {
+        const s = part.trim();
+        if (!s || s === "-") return;
+        if (validCodes.has(s.toUpperCase())) add(s.toUpperCase());
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && s.includes(m.dispimg_id)) add(m.kode_ghs);
+          if (m.nama_simbol && s.toLowerCase() === m.nama_simbol.toLowerCase()) add(m.kode_ghs);
+        });
+      });
+
+      const hay = String(textContext || "");
+      if (hay) {
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && hay.includes(m.dispimg_id)) add(m.kode_ghs);
+          const kws = String(m.keywords || "").split(",").map((k) => k.trim()).filter(Boolean);
+          for (let i = 0; i < kws.length; i++) {
+            const escaped = kws[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const rx = new RegExp(`\\b${escaped}\\b`, "i");
+            if (rx.test(hay)) {
+              add(m.kode_ghs);
+              break;
+            }
+          }
+        });
+      }
+      return matched;
+    }
+
+    function formatGhsBadgesHtml_(simbolGhsStr) {
+      const codes = String(simbolGhsStr || "")
+        .split(/[;,|]+/)
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      if (!codes.length) return `<span class="muted">-</span>`;
+      const nameByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m.nama_simbol]));
+      return codes.map((c) => {
+        const label = nameByCode[c] ? `${c} · ${nameByCode[c]}` : c;
+        return `<span class="ghs-pill">${safeEscape(label)}</span>`;
+      }).join("");
+    }
+
+    function renderGhsChecklistHtml_(prefix, idx, selectedCodes) {
+      const selSet = new Set((selectedCodes || []).map((c) => String(c || "").trim().toUpperCase()));
+      return `
+        <div class="ghs-picker-box">
+          <strong>Simbol Bahaya GHS (Master GHS01–GHS09)</strong>
+          <div class="muted">Centang simbol yang sesuai (terdeteksi otomatis dari formula DISPIMG / teks SDS, dapat diubah manual).</div>
+          <div class="ghs-picker-grid">
+            ${GHS_MASTER.map((m) => {
+              const checkedAttr = selSet.has(m.kode_ghs) ? " checked" : "";
+              return `
+                <label class="ghs-check-item">
+                  <input type="checkbox" class="${prefix}-ghs-cb-${idx}" value="${safeEscape(m.kode_ghs)}"${checkedAttr} />
+                  <span><strong>${safeEscape(m.kode_ghs)}</strong> — ${safeEscape(m.nama_simbol)}</span>
+                </label>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function readCheckedGhsCodes_(prefix, idx, fallbackStr = "") {
+      const els = Array.from(document.querySelectorAll(`.${prefix}-ghs-cb-${idx}`));
+      if (!els.length) {
+        return detectGhsCodesFromText_(fallbackStr, "").join(", ");
+      }
+      const checked = els.filter((cb) => cb.checked).map((cb) => cb.value.trim().toUpperCase());
+      return checked.join(", ");
+    }
 
     const DEFAULT_FIELD_SECTIONS = {
       nama_bahan: "Seksi 1 (Identifikasi Produk)",
@@ -370,7 +513,7 @@
 
       const tbody = document.getElementById("tbody-records");
       if (!pageItems.length) {
-        tbody.innerHTML = `<tr><td colspan="7">Tidak ada data SDS yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8">Tidak ada data SDS yang cocok.</td></tr>`;
         return;
       }
 
@@ -389,6 +532,7 @@
             <td>${safeEscape(r.kode_produk || "-")}</td>
             <td>${safeEscape(r.supplier || "-")}</td>
             <td>${safeEscape(r.kata_sinyal || "-")}</td>
+            <td>${formatGhsBadgesHtml_(r.simbol_ghs || "")}</td>
             <td>${docLink}</td>
             <td class="no-print">${delBtn}</td>
           </tr>`;
@@ -422,8 +566,9 @@
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
         }
-        if (typeof setCachedMasters === "function" && res.masters) {
-          setCachedMasters(res.masters);
+        if (res.masters) {
+          if (typeof setCachedMasters === "function") setCachedMasters(res.masters);
+          syncGhsMaster_(res.masters);
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
         renderRecords();
@@ -569,6 +714,11 @@
       } else if (/warning|awas/i.test(String(target.kata_sinyal || ""))) {
         target.kata_sinyal = "Awas";
       }
+      const ctx = [
+        target.simbol_ghs, target.dispimg_ids, target.kata_sinyal,
+        target.pernyataan_bahaya, target.seksi_3_komposisi, target.seksi_16_lainnya
+      ].filter(Boolean).join(" ");
+      target.simbol_ghs = detectGhsCodesFromText_(target.simbol_ghs, ctx).join(", ");
       return target;
     }
 
@@ -579,6 +729,8 @@
         supplier: String(base.supplier || "-").trim() || "-",
         tgl_dibuat: String(base.tgl_dibuat || "-").trim() || "-",
         kata_sinyal: String(base.kata_sinyal || "-").trim() || "-",
+        simbol_ghs: String(base.simbol_ghs || "").trim(),
+        dispimg_ids: String(base.dispimg_ids || "").trim(),
         pernyataan_bahaya: String(base.pernyataan_bahaya || "-").trim() || "-",
         skor_kesehatan: String(base.skor_kesehatan || "-").trim() || "-",
         skor_kebakaran: String(base.skor_kebakaran || "-").trim() || "-",
@@ -883,7 +1035,8 @@
       const prompt = [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
-        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya, sections_map.",
+        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, simbol_ghs, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya, sections_map.",
+        "Untuk simbol_ghs, isi kode GHS01..GHS09 yang sesuai (pisahkan koma jika lebih dari satu) berdasarkan bahaya SDS.",
         "Untuk sections_map, sertakan keterangan seksi asal di PDF untuk tiap field (misal: 'Seksi 1', 'Seksi 2', 'Seksi 3', ..., 'Seksi 16').",
         "Ringkas namun informatif dalam Bahasa Indonesia. Jika suatu field tidak ditemukan, isi dengan '-'.",
         `Nama file fallback: ${fallbackName}`,
@@ -938,12 +1091,15 @@
         const v = el ? String(el.value || "").trim() : String(d.parsed[field] || def);
         return v || def;
       };
+      const checkedGhs = readCheckedGhsCodes_("pv", idx, d.parsed.simbol_ghs || "");
       d.parsed = {
         nama_bahan: getVal("nama_bahan"),
         kode_produk: getVal("kode_produk"),
         supplier: getVal("supplier"),
         tgl_dibuat: getVal("tgl_dibuat"),
         kata_sinyal: getVal("kata_sinyal"),
+        simbol_ghs: checkedGhs,
+        dispimg_ids: String(d.parsed.dispimg_ids || ""),
         pernyataan_bahaya: getVal("pernyataan_bahaya"),
         skor_kesehatan: getVal("skor_kesehatan"),
         skor_kebakaran: getVal("skor_kebakaran"),
@@ -975,8 +1131,12 @@
       const p = dataObj || {};
       const fieldLabel = (labelText, fieldKey) =>
         `${safeEscape(labelText)} <span class="sec-tag">${safeEscape((secMap && secMap[fieldKey]) || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
+      const selectedGhs = detectGhsCodesFromText_(p.simbol_ghs, [
+        p.simbol_ghs, p.dispimg_ids, p.kata_sinyal, p.pernyataan_bahaya, p.seksi_3_komposisi, p.seksi_16_lainnya
+      ].join(" "));
 
       return `
+        ${renderGhsChecklistHtml_(prefix, idx, selectedGhs)}
         <div class="preview-grid">
           <div class="field-group"><label>${fieldLabel("Nama Bahan Kimia", "nama_bahan")}</label><input type="text" id="${prefix}-${idx}-nama_bahan" value="${safeEscape(p.nama_bahan || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Kode Produk Bahan Kimia", "kode_produk")}</label><input type="text" id="${prefix}-${idx}-kode_produk" value="${safeEscape(p.kode_produk || "-")}" /></div>
@@ -1119,10 +1279,39 @@
       }
     }
 
+    async function extractDispimgIdsFromExcel_(file) {
+      if (typeof XLSX === "undefined") return [];
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
+      const ids = [];
+      const addId = (id) => {
+        const s = String(id || "").trim();
+        if (/^ID_[A-Za-z0-9_]+$/i.test(s) && !ids.includes(s)) ids.push(s);
+      };
+      (wb.SheetNames || []).forEach((shName) => {
+        const ws = wb.Sheets[shName];
+        if (!ws) return;
+        Object.keys(ws).forEach((cellKey) => {
+          if (cellKey.startsWith("!")) return;
+          const cell = ws[cellKey];
+          if (!cell) return;
+          const fStr = String(cell.f || "");
+          const vStr = String(cell.v || "");
+          const combined = `${fStr} ${vStr}`;
+          const rx = /DISPIMG\s*\(\s*["']?(ID_[A-Za-z0-9_]+)["']?/gi;
+          let m;
+          while ((m = rx.exec(combined)) !== null) {
+            addId(m[1]);
+          }
+        });
+      });
+      return ids;
+    }
+
     async function extractExcelDumpForGemini_(file) {
       if (typeof XLSX === "undefined") return "";
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: "array" });
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
       const parts = [];
       wb.SheetNames.slice(0, 3).forEach((shName) => {
         const ws = wb.Sheets[shName];
@@ -1134,15 +1323,20 @@
           parts.push(`[Sheet: ${shName}]\n` + nonEmptyLines.join("\n"));
         }
       });
+      const dispIds = await extractDispimgIdsFromExcel_(file);
+      if (dispIds.length) {
+        parts.push(`[DISPIMG IDs terdeteksi]: ${dispIds.join(", ")}`);
+      }
       return parts.join("\n\n").slice(0, 18000);
     }
 
-    async function mapExcelWithGemini_(excelText, fallbackName, apiKey, selectedModel) {
+    async function mapExcelWithGemini_(excelText, fallbackName, apiKey, selectedModel, dispimgIds = []) {
       const prompt = [
         "Ekstrak, terjemahkan ke Bahasa Indonesia, dan petakan data Excel SDS berikut secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai skema database SDS.",
         "Jika Excel berisi 1 dokumen SDS (form/template), kembalikan array berisi 1 objek JSON; jika berisi tabel banyak bahan/item SDS, kembalikan array objek JSON untuk tiap item.",
         "Kembalikan HANYA JSON array valid tanpa markdown fence. Setiap objek wajib memiliki key persis:",
-        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya.",
+        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, simbol_ghs, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya.",
+        "Untuk simbol_ghs, isi kode GHS01..GHS09 yang sesuai (pisahkan koma jika lebih dari satu) berdasarkan label/DISPIMG/bahaya.",
         "Untuk kata_sinyal gunakan 'Bahaya', 'Awas', atau '-'. Jika suatu informasi tidak ada di Excel, isi '-' (atau 'N/A' untuk transport_imdg).",
         `Nama file fallback: ${fallbackName}`,
         "Isi data Excel:",
@@ -1154,12 +1348,13 @@
         ? parsed
         : (Array.isArray(parsed.records) ? parsed.records : [parsed]);
 
+      const dispStr = dispimgIds.join(", ");
       const rows = rawList
         .filter((it) => it && typeof it === "object")
-        .map((it) => translateDraftFieldsToId_(buildSdsRowTemplate_(it, fallbackName)));
+        .map((it) => translateDraftFieldsToId_(buildSdsRowTemplate_(Object.assign({ dispimg_ids: dispStr }, it), fallbackName)));
 
       return {
-        rows: rows.length ? rows : [buildSdsRowTemplate_({}, fallbackName)],
+        rows: rows.length ? rows : [buildSdsRowTemplate_({ dispimg_ids: dispStr }, fallbackName)],
         modelName: usedModel
       };
     }
@@ -1167,7 +1362,7 @@
     async function parseExcelFileToRows(file) {
       if (typeof XLSX === "undefined") return [];
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: "array" });
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
       const firstSheetName = wb.SheetNames[0];
       if (!firstSheetName) return [];
       const ws = wb.Sheets[firstSheetName];
@@ -1309,6 +1504,7 @@
         if (transportImdg !== "N/A") break;
       }
 
+      const dispIds = await extractDispimgIdsFromExcel_(file);
       const fallbackName = file.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
       const namaBahan = extractAfterColon(["nama bahan kimia", "nama bahan"], 2, true);
 
@@ -1318,6 +1514,7 @@
         supplier: extractAfterColon(["pabrik pembuat/supplier", "pabrik pembuat", "supplier"], 3, true),
         tgl_dibuat: extractAfterColon(["tanggal dibuat", "tgl dibuat"], 1, true),
         kata_sinyal: extractAfterColon(["kata sinyal"], 1, true),
+        dispimg_ids: dispIds.join(", "),
         pernyataan_bahaya: extractAfterColon(["pernyataan bahaya"], 5, true),
         skor_kesehatan: skorKesehatan,
         skor_kebakaran: skorKebakaran,
@@ -1351,12 +1548,15 @@
         const v = el ? String(el.value || "").trim() : String((d.row && d.row[field]) || def);
         return v || def;
       };
+      const checkedGhs = readCheckedGhsCodes_("ev", idx, (d.row && d.row.simbol_ghs) || "");
       d.row = {
         nama_bahan: getVal("nama_bahan", d.fallbackName || "Bahan SDS"),
         kode_produk: getVal("kode_produk"),
         supplier: getVal("supplier"),
         tgl_dibuat: getVal("tgl_dibuat"),
         kata_sinyal: getVal("kata_sinyal"),
+        simbol_ghs: checkedGhs,
+        dispimg_ids: String((d.row && d.row.dispimg_ids) || ""),
         pernyataan_bahaya: getVal("pernyataan_bahaya"),
         skor_kesehatan: getVal("skor_kesehatan"),
         skor_kebakaran: getVal("skor_kebakaran"),
@@ -1521,7 +1721,7 @@
 
         PDF_DRAFTS = drafts;
         renderPdfPreviewPanel();
-        showFlash(`Preview siap (${drafts.length} file — Seksi 1 s/d 16). Silakan edit field bila perlu lalu klik "Simpan ke Database".`);
+        showFlash(`Preview siap (${drafts.length} file — Seksi 1 s/d 16). Silakan edit field & Simbol GHS bila perlu lalu klik "Simpan ke Database".`);
       } catch (err) {
         showFlash("Gagal memproses PDF: " + ((err && err.message) || "Unknown error"));
       } finally {
@@ -1543,12 +1743,13 @@
 
       try {
         if (btn) btn.disabled = true;
-        showFlash("Mengekstrak & memetakan Excel ke 16 Seksi SDS untuk preview...");
+        showFlash("Mengekstrak & memetakan Excel ke 16 Seksi SDS & Simbol GHS untuk preview...");
 
         const builtDrafts = [];
         for (let i = 0; i < inputFiles.length; i++) {
           const f = inputFiles[i];
           const b64 = await fileToBase64(f);
+          const dispIds = await extractDispimgIdsFromExcel_(f);
           const fallbackName = f.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim() || "Bahan SDS";
           let rows = [];
           let sourceMode = "Parser Lokal Excel (16 Seksi)";
@@ -1556,7 +1757,7 @@
           if (apiKey) {
             try {
               const excelDump = await extractExcelDumpForGemini_(f);
-              const gemOut = await mapExcelWithGemini_(excelDump, fallbackName, apiKey, selectedModel);
+              const gemOut = await mapExcelWithGemini_(excelDump, fallbackName, apiKey, selectedModel, dispIds);
               rows = gemOut.rows;
               sourceMode = `Gemini AI (${gemOut.modelName} — 16 Seksi)`;
             } catch (gemErr) {
