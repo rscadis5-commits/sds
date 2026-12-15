@@ -114,12 +114,6 @@
         <strong>Upload &amp; Terjemahkan PDF SDS ke Bahasa Indonesia (Lengkap 16 Seksi Template Internal)</strong>
         <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
-          <select id="pdf-divisi"></select>
-          <select id="pdf-departemen"></select>
-          <select id="pdf-plant"></select>
-          <select id="pdf-gedung"></select>
-          <select id="pdf-line"></select>
-          <select id="pdf-lokasi"></select>
           <button type="submit" id="btn-upload-pdf" class="btn btn-green">Preview &amp; Terjemahkan PDF (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
@@ -149,12 +143,6 @@
         <strong>Import Data SDS dari Excel (.xlsx / .xlsm / .xls / .csv) ke 16 Seksi SDS</strong>
         <form id="form-import-excel" class="inline" style="margin-top:6px;">
           <input type="file" id="imp-files" accept=".xlsx,.xlsm,.xls,.csv" multiple required />
-          <select id="imp-divisi"></select>
-          <select id="imp-departemen"></select>
-          <select id="imp-plant"></select>
-          <select id="imp-gedung"></select>
-          <select id="imp-line"></select>
-          <select id="imp-lokasi"></select>
           <button type="submit" id="btn-import-excel" class="btn">Preview &amp; Ekstrak Excel (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
@@ -183,7 +171,7 @@
       <div class="inline no-print" style="justify-content:space-between; margin-bottom:8px;">
         <h3 style="margin:0;">Daftar Data SDS (<span id="rec-count">0</span>)</h3>
         <form id="form-filter-sds" class="inline">
-          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier / lokasi..." style="width:210px;" />
+          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier..." style="width:220px;" />
           <select id="f-signal">
             <option value="">Semua Kata Sinyal</option>
             <option value="Bahaya">Bahaya / Danger</option>
@@ -192,12 +180,6 @@
             <option value="Warning">Warning</option>
             <option value="-">Kosong (-)</option>
           </select>
-          <select id="f-divisi"></select>
-          <select id="f-departemen"></select>
-          <select id="f-plant"></select>
-          <select id="f-gedung"></select>
-          <select id="f-line"></select>
-          <select id="f-lokasi"></select>
           <button type="submit" class="btn">Filter</button>
           <button type="button" class="btn btn-gray" onclick="resetSdsFilter()">Reset</button>
           <a href="./generate_qr.html" class="btn btn-green">Ke Menu Generate QR</a>
@@ -212,8 +194,6 @@
             <th>Kode Produk</th>
             <th>Supplier</th>
             <th>Kata Sinyal</th>
-            <th>Divisi / Dept</th>
-            <th>Plant / Gedung / Line / Lokasi</th>
             <th>Dokumen</th>
             <th class="no-print">Aksi</th>
           </tr>
@@ -247,9 +227,7 @@
       document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
     }
 
-    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
-    let cascadesInitialized = false;
     let recPageSize = 10;
     let recCurrentPage = 1;
     let PDF_DRAFTS = [];
@@ -368,86 +346,6 @@
         .replace(/'/g, "&#39;");
     }
 
-    function fallbackPopulateCascade(parentEl, childEl, placeholder, items) {
-      if (!childEl) return;
-      const parentVal = parentEl ? String(parentEl.value || "") : "";
-      const filtered = parentVal
-        ? items.filter((it) => String(it.parent_id ?? "") === parentVal)
-        : items;
-      childEl.innerHTML = `<option value="">${safeEscape(placeholder)}</option>` +
-        filtered.map((it) => `<option value="${safeEscape(it.id)}">${safeEscape(it.label)}</option>`).join("");
-    }
-
-    function applyCascade(parentEl, childEl, placeholder, items) {
-      if (typeof populateCascade === "function") {
-        populateCascade(parentEl, childEl, placeholder, items);
-      } else {
-        fallbackPopulateCascade(parentEl, childEl, placeholder, items);
-      }
-    }
-
-    function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
-      if (!dEl || !depEl) return;
-      const allDeps = (masters.departemen || []).map((dep) => ({
-        id: dep.id,
-        label: dep.nama_departemen,
-        parent_id: dep.divisi_id
-      }));
-      dEl.innerHTML = `<option value="">${safeEscape(prefix)}Divisi</option>` +
-        (masters.divisi || []).map((d) => `<option value="${safeEscape(d.id)}">${safeEscape(d.nama_divisi)}</option>`).join("");
-      dEl.onchange = () => applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-      applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-    }
-
-    function bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, prefix) {
-      const allGedung = (masters.gedung || []).map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
-      const allLine = (masters.line || []).map((ln) => ({ id: ln.id, label: ln.nama_line, parent_id: ln.gedung_id }));
-      const allLokasi = (masters.lokasi || []).map((lk) => ({ id: lk.id, label: lk.nama_lokasi, parent_id: lk.line_id }));
-
-      if (pEl) {
-        pEl.innerHTML = `<option value="">${safeEscape(prefix)}Plant</option>` +
-          (masters.plant || []).map((p) => `<option value="${safeEscape(p.id)}">${safeEscape(p.nama_plant)}</option>`).join("");
-        pEl.onchange = () => {
-          fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (gEl) {
-        gEl.onchange = () => {
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (lnEl) {
-        lnEl.onchange = () => fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-      }
-      fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-      fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-      fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-    }
-
-    function setupAllCascades(masters) {
-      const sets = [
-        ["pdf-divisi", "pdf-departemen", "pdf-plant", "pdf-gedung", "pdf-line", "pdf-lokasi", "-- Pilih "],
-        ["imp-divisi", "imp-departemen", "imp-plant", "imp-gedung", "imp-line", "imp-lokasi", "-- Pilih "],
-        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "]
-      ];
-      sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
-        bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
-        const pEl = document.getElementById(pId);
-        const gEl = document.getElementById(gId);
-        const lnEl = document.getElementById(lnId);
-        const lEl = document.getElementById(lId);
-        if (typeof bindFacilityCascade === "function") {
-          bindFacilityCascade(pEl, gEl, lnEl, lEl, masters, pfx);
-        } else {
-          bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, pfx);
-        }
-      });
-      cascadesInitialized = true;
-    }
-
     function renderRecords() {
       const canDelete = isAdminRole();
       const totalItems = RECORDS.length;
@@ -472,13 +370,11 @@
 
       const tbody = document.getElementById("tbody-records");
       if (!pageItems.length) {
-        tbody.innerHTML = `<tr><td colspan="9">Tidak ada data SDS yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7">Tidak ada data SDS yang cocok.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = pageItems.map((r) => {
-        const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
-        const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
         const docLink = r.file_url
           ? `<a href="${safeEscape(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
           : `<span class="muted">${safeEscape(r.source_pdf || "-")}</span>`;
@@ -493,8 +389,6 @@
             <td>${safeEscape(r.kode_produk || "-")}</td>
             <td>${safeEscape(r.supplier || "-")}</td>
             <td>${safeEscape(r.kata_sinyal || "-")}</td>
-            <td>${safeEscape(orgText)}</td>
-            <td>${safeEscape(facText)}</td>
             <td>${docLink}</td>
             <td class="no-print">${delBtn}</td>
           </tr>`;
@@ -516,38 +410,22 @@
     function getCurrentFilters() {
       return {
         q: document.getElementById("f-q").value.trim(),
-        signal: document.getElementById("f-signal").value,
-        divisi_id: document.getElementById("f-divisi").value,
-        departemen_id: document.getElementById("f-departemen").value,
-        plant_id: document.getElementById("f-plant").value,
-        gedung_id: document.getElementById("f-gedung").value,
-        line_id: document.getElementById("f-line").value,
-        lokasi_id: document.getElementById("f-lokasi").value
+        signal: document.getElementById("f-signal").value
       };
     }
 
     async function loadBootstrap(extraParams = {}) {
       applyRoleVisibility();
-      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
-      if (cached && !cascadesInitialized) {
-        MASTERS = cached;
-        setupAllCascades(MASTERS);
-      }
-
       try {
         const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
         }
-        MASTERS = res.masters || MASTERS;
         if (typeof setCachedMasters === "function" && res.masters) {
           setCachedMasters(res.masters);
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
-        if (!cascadesInitialized) {
-          setupAllCascades(MASTERS);
-        }
         renderRecords();
       } catch (err) {
         showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
@@ -556,7 +434,6 @@
 
     function resetSdsFilter() {
       document.getElementById("form-filter-sds").reset();
-      setupAllCascades(MASTERS);
       recCurrentPage = 1;
       loadBootstrap();
     }
@@ -1203,13 +1080,7 @@
       }));
 
       const res = await callApi("upload_pdf", {
-        files: payloadFiles,
-        divisi_id: document.getElementById("pdf-divisi").value,
-        departemen_id: document.getElementById("pdf-departemen").value,
-        plant_id: document.getElementById("pdf-plant").value,
-        gedung_id: document.getElementById("pdf-gedung").value,
-        line_id: document.getElementById("pdf-line").value,
-        lokasi_id: document.getElementById("pdf-lokasi").value
+        files: payloadFiles
       }, "POST");
 
       if (res && res.message) showFlash(res.message);
@@ -1581,13 +1452,7 @@
       });
 
       const res = await callApi("import_excel", {
-        files: Array.from(grouped.values()),
-        divisi_id: document.getElementById("imp-divisi").value,
-        departemen_id: document.getElementById("imp-departemen").value,
-        plant_id: document.getElementById("imp-plant").value,
-        gedung_id: document.getElementById("imp-gedung").value,
-        line_id: document.getElementById("imp-line").value,
-        lokasi_id: document.getElementById("imp-lokasi").value
+        files: Array.from(grouped.values())
       }, "POST");
 
       if (res && res.message) showFlash(res.message);
