@@ -162,46 +162,6 @@
     }
     .badge-req { background: #dcfce7; color: #15803d; }
     .badge-item { background: #e0f2fe; color: #0369a1; }
-    .table-wrap {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      margin-top: 10px;
-    }
-    table.meta-table,
-    table.items-table {
-      width: 100%;
-      max-width: 100%;
-      table-layout: fixed;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    table.meta-table td {
-      padding: 6px 8px;
-      border-bottom: 1px solid #e0f2fe;
-      vertical-align: top;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    table.meta-table td:first-child {
-      width: 155px;
-      font-weight: 600;
-      color: #0369a1;
-    }
-    table.items-table th,
-    table.items-table td {
-      padding: 7px 6px;
-      border-bottom: 1px solid #e0f2fe;
-      text-align: left;
-      vertical-align: top;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    table.items-table th {
-      background: #e0f2fe;
-      color: #0369a1;
-    }
     .doc-link {
       color: #0284c7;
       font-weight: 600;
@@ -252,6 +212,32 @@
       background: #fef3c7;
       color: #92400e;
       border-color: #fcd34d;
+    }
+    .ghs-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 6px;
+    }
+    .ghs-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #9a3412;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ghs-code-tag {
+      background: #dc2626;
+      color: #ffffff;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
     }
     .tab-bar {
       display: flex;
@@ -364,65 +350,6 @@
       .manual-row .btn {
         width: 100%;
       }
-      table.meta-table td {
-        display: block;
-        width: 100%;
-        padding: 4px 2px;
-        border-bottom: 0;
-      }
-      table.meta-table td:first-child {
-        width: 100%;
-        padding-bottom: 1px;
-      }
-      table.meta-table tr {
-        display: block;
-        border-bottom: 1px solid #e0f2fe;
-        padding: 4px 0;
-      }
-      table.meta-table tr:last-child {
-        border-bottom: 0;
-      }
-
-      /* Mode kartu bertumpuk untuk tabel item di layar HP */
-      table.items-table thead {
-        display: none;
-      }
-      table.items-table,
-      table.items-table tbody,
-      table.items-table tr,
-      table.items-table td {
-        display: block;
-        width: 100%;
-      }
-      table.items-table tr {
-        border: 1px solid #bae6fd;
-        border-radius: 8px;
-        padding: 8px 10px;
-        margin-bottom: 10px;
-        background: #ffffff;
-      }
-      table.items-table tr:last-child {
-        margin-bottom: 0;
-      }
-      table.items-table td {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 5px 2px;
-        border-bottom: 1px solid #f0f9ff;
-        text-align: right;
-      }
-      table.items-table td:last-child {
-        border-bottom: 0;
-      }
-      table.items-table td::before {
-        content: attr(data-label);
-        font-weight: 700;
-        color: #0369a1;
-        text-align: left;
-        flex: 0 0 38%;
-      }
     }
   </style>
 </head>
@@ -433,7 +360,7 @@
         <img id="scan-logo" class="brand-logo" alt="Logo SDS Management" />
         <div>
           <h2>Scan QR SDS</h2>
-          <div class="muted">Lihat detail Request SDS atau Item SDS (16 Seksi) melalui kamera, gambar QR, maupun URL/token.</div>
+          <div class="muted">Lihat detail Request SDS atau Item SDS (16 Seksi &amp; Simbol GHS) melalui kamera, gambar QR, maupun URL/token.</div>
         </div>
       </div>
 
@@ -479,6 +406,107 @@
     let lastDetectedRaw = "";
     const scanCanvas = document.createElement("canvas");
     const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+    const DEFAULT_GHS_MASTER = [
+      { kode_ghs: "GHS01", nama_simbol: "Eksplosif", dispimg_id: "ID_C615407AA6084C0AB9A8D749DA342CB9", keywords: "eksplosif, explosive, mudah meledak, meledak" },
+      { kode_ghs: "GHS02", nama_simbol: "Mudah Terbakar", dispimg_id: "ID_9153BE7353994A37B866460CA9AB3790", keywords: "mudah terbakar, mudah menyala, flammable, api" },
+      { kode_ghs: "GHS03", nama_simbol: "Pengoksidasi", dispimg_id: "ID_9825F82ABA7D43B29C253285D2047D39", keywords: "pengoksidasi, oxidizing, oksidator" },
+      { kode_ghs: "GHS04", nama_simbol: "Gas Bertekanan", dispimg_id: "ID_2533A2953F4C48CE874CA1243B6FFCB9", keywords: "gas bertekanan, compressed gas, gas di bawah tekanan" },
+      { kode_ghs: "GHS05", nama_simbol: "Korosif", dispimg_id: "ID_4C46572B79554E83BAB49E57B47B2D08", keywords: "korosif, corrosive, korosi" },
+      { kode_ghs: "GHS06", nama_simbol: "Beracun", dispimg_id: "ID_BCB8B2F95298485DA2D8715FC691B50D", keywords: "beracun, toksik, toxic, racun" },
+      { kode_ghs: "GHS07", nama_simbol: "Menyebabkan Iritasi", dispimg_id: "ID_BC3E67B0EC40424CAA86F7A7F9E51B85", keywords: "menyebabkan iritasi, iritasi, irritant, harmful, bahaya akut" },
+      { kode_ghs: "GHS08", nama_simbol: "Bahaya Bagi Kesehatan", dispimg_id: "ID_7E578262C3EB4AEA8BCABCC0BB69DC91", keywords: "bahaya bagi kesehatan, bahaya kesehatan, health hazard, karsinogen" },
+      { kode_ghs: "GHS09", nama_simbol: "Bahaya bagi Lingkungan", dispimg_id: "ID_F725E20581DF4B048C32929F04E6EFAA", keywords: "bahaya bagi lingkungan, bahaya lingkungan, lingkungan, environmental, akuatik" }
+    ];
+
+    let GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+
+    function syncGhsMaster_(mastersObj) {
+      const list = mastersObj && Array.isArray(mastersObj.ghs_symbols) && mastersObj.ghs_symbols.length
+        ? mastersObj.ghs_symbols
+        : DEFAULT_GHS_MASTER;
+      GHS_MASTER = list.map((m) => ({
+        kode_ghs: String(m.kode_ghs || "").trim().toUpperCase(),
+        nama_simbol: String(m.nama_simbol || "").trim(),
+        dispimg_id: String(m.dispimg_id || "").trim(),
+        keywords: String(m.keywords || "").trim()
+      })).filter((m) => m.kode_ghs);
+      if (!GHS_MASTER.length) GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+    }
+
+    async function loadGhsMasterOnce_() {
+      try {
+        if (typeof callApi === "function") {
+          const res = await callApi("bootstrap", {}, "GET");
+          if (res && res.ok && res.masters) {
+            if (typeof setCachedMasters === "function") setCachedMasters(res.masters);
+            syncGhsMaster_(res.masters);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function resolveItemGhsCodes_(it) {
+      const obj = it || {};
+      const validCodes = new Set(GHS_MASTER.map((m) => m.kode_ghs));
+      const matched = [];
+      const add = (code) => {
+        const up = String(code || "").trim().toUpperCase();
+        if (validCodes.has(up) && !matched.includes(up)) matched.push(up);
+      };
+
+      String(obj.simbol_ghs || "").split(/[;,|]+/).forEach((part) => {
+        const s = part.trim();
+        if (!s || s === "-") return;
+        if (validCodes.has(s.toUpperCase())) add(s.toUpperCase());
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && s.includes(m.dispimg_id)) add(m.kode_ghs);
+          if (m.nama_simbol && s.toLowerCase() === m.nama_simbol.toLowerCase()) add(m.kode_ghs);
+        });
+      });
+
+      if (!matched.length) {
+        const hay = [
+          obj.dispimg_ids, obj.kata_sinyal, obj.pernyataan_bahaya,
+          obj.seksi_3_komposisi, obj.seksi_12_ekologi, obj.seksi_16_lainnya
+        ].filter(Boolean).join(" ");
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && hay.includes(m.dispimg_id)) add(m.kode_ghs);
+          const kws = String(m.keywords || "").split(",").map((k) => k.trim()).filter(Boolean);
+          for (let i = 0; i < kws.length; i++) {
+            const escaped = kws[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const rx = new RegExp(`\\b${escaped}\\b`, "i");
+            if (rx.test(hay)) {
+              add(m.kode_ghs);
+              break;
+            }
+          }
+        });
+      }
+
+      return matched;
+    }
+
+    function renderGhsStripHtml_(it) {
+      const codes = resolveItemGhsCodes_(it);
+      if (!codes.length) {
+        return `<div class="muted" style="margin:6px 0;">Simbol GHS: -</div>`;
+      }
+      const mapByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m]));
+      return `
+        <div class="ghs-strip" aria-label="Simbol Bahaya GHS">
+          ${codes.map((c) => {
+            const meta = mapByCode[c] || { kode_ghs: c, nama_simbol: "" };
+            return `
+              <span class="ghs-chip" title="${safeEscape(meta.dispimg_id || c)}">
+                <span class="ghs-code-tag">${safeEscape(meta.kode_ghs)}</span>
+                <span>${safeEscape(meta.nama_simbol || meta.kode_ghs)}</span>
+              </span>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
 
     function initScanLogo() {
       const img = document.getElementById("scan-logo");
@@ -661,6 +689,7 @@
         : safeEscape(it.source_pdf || "-");
 
       return `
+        ${renderGhsStripHtml_(it)}
         <div class="tab-bar" role="tablist">
           <button type="button" class="tab-btn active" onclick="switchScanTab('${scopePrefix}', 'all', this)">Semua</button>
           <button type="button" class="tab-btn" onclick="switchScanTab('${scopePrefix}', 'ringkasan', this)">Ringkasan &amp; APD</button>
@@ -931,6 +960,7 @@
     }
 
     initScanLogo();
+    loadGhsMasterOnce_();
     window.addEventListener("beforeunload", stopCameraScan);
 
     const urlParams = new URLSearchParams(window.location.search);
