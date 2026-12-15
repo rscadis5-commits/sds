@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="[https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js)"></script>
-  <script src="[https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js](https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js)"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -30,6 +30,18 @@
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
     .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .gemini-bar {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 7px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -80,16 +92,28 @@
 
     <!-- 1. UPLOAD PDF & IMPORT EXCEL (KHUSUS ADMIN) -->
     <div id="card-upload-import" class="card no-print">
-      <h3>Upload PDF SDS / Import Excel SDS</h3>
+      <h3 style="margin-top:0;">Upload PDF SDS / Import Excel SDS</h3>
+
+      <!-- PENGATURAN GEMINI API BERSAMA (UNTUK PDF & EXCEL) -->
+      <div class="gemini-bar">
+        <div>
+          <strong>Pengaturan Gemini AI (PDF &amp; Excel)</strong>
+          <div class="muted">Digunakan otomatis untuk terjemahan &amp; pemetaan 16 Seksi SDS saat upload PDF maupun import Excel.</div>
+        </div>
+        <div class="inline">
+          <input type="password" id="gemini-api-key" placeholder="Gemini API Key (opsional)" style="width:220px;" />
+          <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
+          <select id="gemini-model" title="Pilih Model Gemini" style="max-width:230px;">
+            <option value="">Auto (Pilih Otomatis)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- BAGIAN A: UPLOAD PDF -->
       <div style="margin-bottom:12px;">
         <strong>Upload &amp; Terjemahkan PDF SDS ke Bahasa Indonesia (Lengkap 16 Seksi Template Internal)</strong>
         <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
-          <input type="password" id="pdf-gemini-key" placeholder="Gemini API Key (opsional)" style="width:190px;" />
-          <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
-          <select id="pdf-gemini-model" title="Pilih Model Gemini" style="max-width:210px;">
-            <option value="">Auto (Pilih Otomatis)</option>
-          </select>
           <select id="pdf-divisi"></select>
           <select id="pdf-departemen"></select>
           <select id="pdf-plant"></select>
@@ -120,14 +144,11 @@
 
       <hr style="border:0; border-top:1px solid #e0f2fe; margin:12px 0;" />
 
+      <!-- BAGIAN B: IMPORT EXCEL -->
       <div>
         <strong>Import Data SDS dari Excel (.xlsx / .xlsm / .xls / .csv) ke 16 Seksi SDS</strong>
         <form id="form-import-excel" class="inline" style="margin-top:6px;">
           <input type="file" id="imp-files" accept=".xlsx,.xlsm,.xls,.csv" multiple required />
-          <input type="password" id="imp-gemini-key" placeholder="Gemini API Key (opsional)" style="width:190px;" />
-          <select id="imp-gemini-model" title="Pilih Model Gemini (Excel)" style="max-width:200px;">
-            <option value="">Auto (Ikuti PDF / Default)</option>
-          </select>
           <select id="imp-divisi"></select>
           <select id="imp-departemen"></select>
           <select id="imp-plant"></select>
@@ -137,7 +158,7 @@
           <button type="submit" id="btn-import-excel" class="btn">Preview &amp; Ekstrak Excel (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
-          Membaca isi Excel/CSV, memetakan &amp; menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 via Gemini API (otomatis fallback ke parser lokal jika API Key kosong/gagal), lalu menampilkan preview untuk dicek/diedit sebelum simpan.
+          Membaca isi Excel/CSV, memetakan &amp; menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 via Gemini API di atas (otomatis fallback ke parser lokal jika API Key kosong/gagal), lalu menampilkan preview untuk dicek/diedit sebelum simpan.
         </div>
 
         <!-- PANEL PREVIEW & EDIT HASIL IMPORT EXCEL -->
@@ -266,73 +287,46 @@
 
     const savedKey = sessionStorage.getItem("sds_gemini_api_key") || "";
     const savedModel = sessionStorage.getItem("sds_gemini_model") || "";
-    const keyInput = document.getElementById("pdf-gemini-key");
-    const modelSelect = document.getElementById("pdf-gemini-model");
-    const impKeyEl = document.getElementById("imp-gemini-key");
-    const impModelEl = document.getElementById("imp-gemini-model");
+    const geminiKeyInput = document.getElementById("gemini-api-key");
+    const geminiModelSelect = document.getElementById("gemini-model");
 
-    if (keyInput && savedKey) keyInput.value = savedKey;
-    if (impKeyEl && savedKey) impKeyEl.value = savedKey;
-
-    if (keyInput) {
-      keyInput.addEventListener("change", () => {
-        const v = keyInput.value.trim();
-        sessionStorage.setItem("sds_gemini_api_key", v);
-        if (impKeyEl) impKeyEl.value = v;
-      });
-    }
-    if (impKeyEl) {
-      impKeyEl.addEventListener("change", () => {
-        const v = impKeyEl.value.trim();
-        sessionStorage.setItem("sds_gemini_api_key", v);
-        if (keyInput) keyInput.value = v;
+    if (geminiKeyInput && savedKey) geminiKeyInput.value = savedKey;
+    if (geminiKeyInput) {
+      geminiKeyInput.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_api_key", geminiKeyInput.value.trim());
       });
     }
 
-    if (modelSelect) {
+    if (geminiModelSelect) {
       if (savedModel) {
-        modelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
+        geminiModelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
       }
-      modelSelect.addEventListener("change", () => {
-        sessionStorage.setItem("sds_gemini_model", modelSelect.value);
-        if (impModelEl && modelSelect.value) impModelEl.value = modelSelect.value;
+      geminiModelSelect.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
       });
     }
-    if (impModelEl) {
-      if (savedModel) {
-        impModelEl.innerHTML = `<option value="">Auto (Ikuti PDF / Default)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
-      }
-      impModelEl.addEventListener("change", () => {
-        if (impModelEl.value) {
-          sessionStorage.setItem("sds_gemini_model", impModelEl.value);
-          if (modelSelect) modelSelect.value = impModelEl.value;
-        }
-      });
+
+    function getGeminiConfig_() {
+      const apiKey = String((geminiKeyInput && geminiKeyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "").trim();
+      const selectedModel = String((geminiModelSelect && geminiModelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
+      if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      return { apiKey, selectedModel };
     }
 
     function populateGeminiModelSelect_(models, preferredSelected = "") {
+      if (!geminiModelSelect) return;
       const list = Array.isArray(models) ? models : [];
-      const currentVal =
-        preferredSelected ||
-        (modelSelect && modelSelect.value) ||
-        (impModelEl && impModelEl.value) ||
-        sessionStorage.getItem("sds_gemini_model") ||
-        "";
-
-      [modelSelect, impModelEl].forEach((sel, idx) => {
-        if (!sel) return;
-        const autoLabel = idx === 0 ? "Auto (Pilih Otomatis)" : "Auto (Ikuti PDF / Default)";
-        const options = [`<option value="">${autoLabel}</option>`];
-        list.forEach((m) => {
-          const selectedAttr = m === currentVal ? " selected" : "";
-          options.push(`<option value="${safeEscape(m)}"${selectedAttr}>${safeEscape(m)}</option>`);
-        });
-        if (currentVal && !list.includes(currentVal)) {
-          options.push(`<option value="${safeEscape(currentVal)}" selected>${safeEscape(currentVal)}</option>`);
-        }
-        sel.innerHTML = options.join("");
+      const currentVal = preferredSelected || geminiModelSelect.value || sessionStorage.getItem("sds_gemini_model") || "";
+      const options = ['<option value="">Auto (Pilih Otomatis)</option>'];
+      list.forEach((m) => {
+        const selectedAttr = m === currentVal ? " selected" : "";
+        options.push(`<option value="${safeEscape(m)}"${selectedAttr}>${safeEscape(m)}</option>`);
       });
-      if (currentVal) sessionStorage.setItem("sds_gemini_model", currentVal);
+      if (currentVal && !list.includes(currentVal)) {
+        options.push(`<option value="${safeEscape(currentVal)}" selected>${safeEscape(currentVal)}</option>`);
+      }
+      geminiModelSelect.innerHTML = options.join("");
+      sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
     }
 
     function getActiveUser() {
@@ -579,7 +573,7 @@
     async function extractPdfText_(file) {
       if (typeof pdfjsLib === "undefined") return "";
       pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "[https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js](https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js)";
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       const chunks = [];
@@ -842,7 +836,7 @@
     }
 
     async function callGeminiModel_(modelName, prompt, apiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const resp = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -924,15 +918,12 @@
 
     async function checkGeminiApiKey() {
       const btn = document.getElementById("btn-check-gemini");
-      const apiKey = String((keyInput && keyInput.value) || (impKeyEl && impKeyEl.value) || "").trim();
+      const { apiKey, selectedModel } = getGeminiConfig_();
       if (!apiKey) {
         showFlash("Isi Gemini API Key terlebih dahulu sebelum klik Check API.");
-        if (keyInput) keyInput.focus();
+        if (geminiKeyInput) geminiKeyInput.focus();
         return;
       }
-      sessionStorage.setItem("sds_gemini_api_key", apiKey);
-      if (keyInput) keyInput.value = apiKey;
-      if (impKeyEl) impKeyEl.value = apiKey;
 
       try {
         if (btn) {
@@ -953,9 +944,8 @@
           ...models.filter((m) => !/flash/i.test(m))
         ];
 
-        const chosenManual = String((modelSelect && modelSelect.value) || "").trim();
-        const tryOrder = chosenManual
-          ? [chosenManual, ...ordered.filter((m) => m !== chosenManual)]
+        const tryOrder = selectedModel
+          ? [selectedModel, ...ordered.filter((m) => m !== selectedModel)]
           : ordered;
 
         let activeModel = "";
@@ -978,8 +968,8 @@
           throw lastCheckErr || new Error("Tidak ada model teks Gemini yang merespons sukses.");
         }
 
-        populateGeminiModelSelect_(models, chosenManual || activeModel);
-        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — bisa dipilih di dropdown).`);
+        populateGeminiModelSelect_(models, selectedModel || activeModel);
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — berlaku untuk PDF & Excel).`);
       } catch (err) {
         const msg = (err && err.message) || "Error tidak diketahui";
         showFlash(`Check API GAGAL: ${msg}`);
@@ -999,7 +989,7 @@
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`);
       const data = await resp.json();
       if (!resp.ok || data.error) {
         const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
@@ -1012,9 +1002,7 @@
         .filter((name) => isTextGeminiModel_(name));
     }
 
-    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
-      const selectedModel = String((modelSelect && modelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
-
+    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel) {
       const prompt = [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
@@ -1034,7 +1022,7 @@
       return out;
     }
 
-    async function parsePdfFileToTemplate_(file, apiKey) {
+    async function parsePdfFileToTemplate_(file, apiKey, selectedModel) {
       const fallbackName = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim() || "Dokumen SDS";
       const pdfText = await extractPdfText_(file);
       const detectedSections = detectDetectedSections_(pdfText);
@@ -1051,7 +1039,7 @@
 
       if (apiKey) {
         try {
-          const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey);
+          const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel);
           return { parsed: gemRes, detectedSections, sourceMode: `Terjemahan Gemini AI (${gemRes._geminiModel || "16 Seksi"})` };
         } catch (err) {
           const errMsg = (err && err.message) || "Error tidak diketahui";
@@ -1278,14 +1266,7 @@
       return parts.join("\n\n").slice(0, 18000);
     }
 
-    async function mapExcelWithGemini_(excelText, fallbackName, apiKey) {
-      const selectedModel = String(
-        (impModelEl && impModelEl.value) ||
-        (modelSelect && modelSelect.value) ||
-        sessionStorage.getItem("sds_gemini_model") ||
-        ""
-      ).trim();
-
+    async function mapExcelWithGemini_(excelText, fallbackName, apiKey, selectedModel) {
       const prompt = [
         "Ekstrak, terjemahkan ke Bahasa Indonesia, dan petakan data Excel SDS berikut secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai skema database SDS.",
         "Jika Excel berisi 1 dokumen SDS (form/template), kembalikan array berisi 1 objek JSON; jika berisi tabel banyak bahan/item SDS, kembalikan array objek JSON untuk tiap item.",
@@ -1655,15 +1636,14 @@
       if (!inputFiles.length) return;
 
       const btn = document.getElementById("btn-upload-pdf");
-      const apiKey = String((keyInput && keyInput.value) || (impKeyEl && impKeyEl.value) || "").trim();
-      if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      const { apiKey, selectedModel } = getGeminiConfig_();
 
       try {
         if (btn) btn.disabled = true;
         showFlash("Mengekstrak dan menerjemahkan PDF SDS (Seksi 1 s/d 16) ke Bahasa Indonesia untuk preview...");
 
         const drafts = await Promise.all(inputFiles.map(async (f) => {
-          const info = await parsePdfFileToTemplate_(f, apiKey);
+          const info = await parsePdfFileToTemplate_(f, apiKey, selectedModel);
           return {
             filename: f.name,
             mime: f.type || "application/pdf",
@@ -1694,13 +1674,7 @@
       if (!inputFiles.length) return;
 
       const btn = document.getElementById("btn-import-excel");
-      const apiKey = String(
-        (impKeyEl && impKeyEl.value) ||
-        (keyInput && keyInput.value) ||
-        sessionStorage.getItem("sds_gemini_api_key") ||
-        ""
-      ).trim();
-      if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      const { apiKey, selectedModel } = getGeminiConfig_();
 
       try {
         if (btn) btn.disabled = true;
@@ -1717,7 +1691,7 @@
           if (apiKey) {
             try {
               const excelDump = await extractExcelDumpForGemini_(f);
-              const gemOut = await mapExcelWithGemini_(excelDump, fallbackName, apiKey);
+              const gemOut = await mapExcelWithGemini_(excelDump, fallbackName, apiKey, selectedModel);
               rows = gemOut.rows;
               sourceMode = `Gemini AI (${gemOut.modelName} — 16 Seksi)`;
             } catch (gemErr) {
