@@ -180,14 +180,15 @@
       <div class="inline" style="justify-content:space-between;">
         <div>
           <h3 style="margin:0;">Item SDS Belum Dibuatkan QR (<span id="unqr-item-count">0</span>)</h3>
-          <div class="muted">Menampilkan bahan SDS di <code>ALL_RECORDS</code> yang belum muncul sebagai item di request QR manapun. Klik <strong>+ Ke List QR</strong> untuk langsung memasukkannya ke daftar generate QR.</div>
+          <div class="muted">Klik tombol di samping untuk menampilkan atau menyembunyikan daftar bahan SDS yang belum dibuatkan QR.</div>
         </div>
         <div class="inline">
-          <button type="button" class="btn btn-gray" onclick="resetUnqrFilters()">Reset Filter</button>
+          <button type="button" id="btn-toggle-unqr" class="btn" onclick="toggleUnqrSection()">Tampilkan Item Belum Ada QR</button>
+          <button type="button" id="btn-reset-unqr" class="btn btn-gray" style="display:none;" onclick="resetUnqrFilters()">Reset Filter</button>
         </div>
       </div>
 
-      <div class="draft-box" style="margin-top:10px;">
+      <div id="unqr-panel-body" class="draft-box" style="margin-top:10px; display:none;">
         <div class="modal-grid" style="margin-bottom:8px;">
           <div class="modal-field">
             <label for="uqr-q">Cari Bahan / Kode Produk / Supplier</label>
@@ -425,6 +426,7 @@
     let DRAFT_ITEMS = [];
     let qrPageSize = 10;
     let qrCurrentPage = 1;
+    let unqrExpanded = false;
 
     function getActiveUser() {
       return (typeof getCurrentUser === "function" ? getCurrentUser() : null) || curUser;
@@ -779,12 +781,25 @@
       renderUnqrItems();
     }
 
+    function toggleUnqrSection(forceState = null) {
+      unqrExpanded = typeof forceState === "boolean" ? forceState : !unqrExpanded;
+      const body = document.getElementById("unqr-panel-body");
+      const btn = document.getElementById("btn-toggle-unqr");
+      const resetBtn = document.getElementById("btn-reset-unqr");
+      if (body) body.style.display = unqrExpanded ? "block" : "none";
+      if (btn) btn.textContent = unqrExpanded ? "Sembunyikan Item Belum Ada QR" : "Tampilkan Item Belum Ada QR";
+      if (resetBtn) resetBtn.style.display = unqrExpanded ? "inline-block" : "none";
+      if (unqrExpanded) {
+        renderUnqrItems();
+      }
+    }
+
     function renderUnqrItems() {
       const tbody = document.getElementById("tbody-unqr-items");
       const cntEl = document.getElementById("unqr-item-count");
-      if (!tbody) return;
       const rows = getUnqrItems();
       if (cntEl) cntEl.textContent = rows.length;
+      if (!unqrExpanded || !tbody) return;
 
       if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="8" class="muted">Semua item SDS sudah memiliki QR atau tidak ada item yang cocok dengan filter.</td></tr>`;
