@@ -175,15 +175,81 @@
       </form>
     </div>
 
-    <!-- 2. DAFTAR SDS QR CODE -->
+    <!-- 2. DAFTAR & PENCARIAN SDS QR CODE -->
     <div class="card">
       <div class="inline" style="justify-content:space-between;">
-        <h3 style="margin:0;">Daftar SDS QR Code (<span id="req-list-count">0</span>)</h3>
+        <div>
+          <h3 style="margin:0;">Daftar &amp; Pencarian SDS QR Code (<span id="req-list-count">0</span>)</h3>
+          <div class="muted">Cari &amp; filter QR Request maupun item bahan berdasarkan kode REQ, token QR, bahan, status, kata sinyal, requester, organisasi, dan fasilitas.</div>
+        </div>
         <div class="inline no-print">
           <button type="button" class="btn btn-gray" onclick="loadQrData()">Refresh QR</button>
           <button type="button" class="btn" onclick="printAllVisibleQr()">Print Semua QR</button>
         </div>
       </div>
+
+      <form id="form-filter-qr" class="draft-box no-print" style="margin-top:10px;" onsubmit="applyQrFilterSubmit(event)">
+        <div class="modal-grid" style="margin-bottom:8px;">
+          <div class="modal-field">
+            <label for="fq-q">Kata Kunci (Kode REQ / Token / Bahan / Text Print / Catatan)</label>
+            <input type="text" id="fq-q" placeholder="Cari REQ, QR-REQ, QR-ITM, bahan, kode produk..." oninput="onQrFilterChange()" />
+          </div>
+          <div class="modal-field">
+            <label for="fq-status">Status Request</label>
+            <select id="fq-status" onchange="onQrFilterChange()">
+              <option value="">Semua Status</option>
+              <option value="Submitted">Submitted</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-signal">Kata Sinyal Item</label>
+            <select id="fq-signal" onchange="onQrFilterChange()">
+              <option value="">Semua Kata Sinyal</option>
+              <option value="Bahaya">Bahaya / Danger</option>
+              <option value="Awas">Awas / Warning</option>
+              <option value="Danger">Danger</option>
+              <option value="Warning">Warning</option>
+              <option value="-">Kosong (-)</option>
+            </select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-requester">Pemohon (Nama / NIK)</label>
+            <input type="text" id="fq-requester" placeholder="Nama atau NIK pemohon..." oninput="onQrFilterChange()" />
+          </div>
+          <div class="modal-field">
+            <label for="fq-divisi">Divisi</label>
+            <select id="fq-divisi" onchange="onQrFilterChange()"></select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-departemen">Departemen</label>
+            <select id="fq-departemen" onchange="onQrFilterChange()"></select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-plant">Plant</label>
+            <select id="fq-plant" onchange="onQrFilterChange()"></select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-gedung">Gedung</label>
+            <select id="fq-gedung" onchange="onQrFilterChange()"></select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-line">Line</label>
+            <select id="fq-line" onchange="onQrFilterChange()"></select>
+          </div>
+          <div class="modal-field">
+            <label for="fq-lokasi">Lokasi</label>
+            <select id="fq-lokasi" onchange="onQrFilterChange()"></select>
+          </div>
+        </div>
+        <div class="inline">
+          <button type="submit" class="btn">Terapkan Filter</button>
+          <button type="button" class="btn btn-gray" onclick="resetQrFilters()">Reset Filter</button>
+        </div>
+      </form>
+
       <div id="requests-wrap" style="margin-top:10px;"></div>
 
       <div class="inline no-print" style="justify-content:space-between; margin-top:12px;">
@@ -366,6 +432,20 @@
         editDiv.disabled = lockOrg;
         editDept.disabled = lockOrg;
       }
+
+      const fqDiv = document.getElementById("fq-divisi");
+      const fqDept = document.getElementById("fq-departemen");
+      if (fqDiv && fqDept && lockOrg) {
+        if (uDiv && Array.from(fqDiv.options).some((o) => String(o.value) === uDiv)) {
+          fqDiv.value = uDiv;
+          fqDiv.dispatchEvent(new Event("change"));
+        }
+        if (uDept && Array.from(fqDept.options).some((o) => String(o.value) === uDept)) {
+          fqDept.value = uDept;
+        }
+        fqDiv.disabled = true;
+        fqDept.disabled = true;
+      }
     }
 
     function getEffectiveOrgPayload(divEl, deptEl) {
@@ -403,7 +483,8 @@
     function setupQrCascades(masters) {
       const sets = [
         ["req-divisi", "req-departemen", "req-plant", "req-gedung", "req-line", "req-lokasi", "-- Pilih "],
-        ["edit-req-divisi", "edit-req-departemen", "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi", "-- Pilih "]
+        ["edit-req-divisi", "edit-req-departemen", "edit-req-plant", "edit-req-gedung", "edit-req-line", "edit-req-lokasi", "-- Pilih "],
+        ["fq-divisi", "fq-departemen", "fq-plant", "fq-gedung", "fq-line", "fq-lokasi", "Semua "]
       ];
       sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
         bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
@@ -733,7 +814,7 @@
         <div class="card req-print-card" style="background:#f8fcff; margin-bottom:12px;">
           <div class="inline req-header no-print" style="justify-content:space-between;">
             <div>
-              <strong>${escapeHtml(rq.request_code)}</strong><br/>
+              <strong>${escapeHtml(rq.request_code)}</strong> <span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">${escapeHtml(rq.status || "Submitted")}</span><br/>
               <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
               <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
             </div>
@@ -749,8 +830,88 @@
         </div>`;
     }
 
+    function getFilteredRequests() {
+      const scoped = filterRequestsByUserScope(REQUESTS);
+      const q = String((document.getElementById("fq-q") && document.getElementById("fq-q").value) || "").trim().toLowerCase();
+      const statusVal = String((document.getElementById("fq-status") && document.getElementById("fq-status").value) || "").trim().toLowerCase();
+      const signalVal = String((document.getElementById("fq-signal") && document.getElementById("fq-signal").value) || "").trim().toLowerCase();
+      const reqByVal = String((document.getElementById("fq-requester") && document.getElementById("fq-requester").value) || "").trim().toLowerCase();
+      const divId = String((document.getElementById("fq-divisi") && document.getElementById("fq-divisi").value) || "").trim();
+      const depId = String((document.getElementById("fq-departemen") && document.getElementById("fq-departemen").value) || "").trim();
+      const pltId = String((document.getElementById("fq-plant") && document.getElementById("fq-plant").value) || "").trim();
+      const gdgId = String((document.getElementById("fq-gedung") && document.getElementById("fq-gedung").value) || "").trim();
+      const lnId = String((document.getElementById("fq-line") && document.getElementById("fq-line").value) || "").trim();
+      const locId = String((document.getElementById("fq-lokasi") && document.getElementById("fq-lokasi").value) || "").trim();
+
+      return scoped.filter((rq) => {
+        if (statusVal && String(rq.status || "").trim().toLowerCase() !== statusVal) return false;
+        if (divId && String(rq.divisi_id || "").trim() !== divId) return false;
+        if (depId && String(rq.departemen_id || "").trim() !== depId) return false;
+        if (pltId && String(rq.plant_id || "").trim() !== pltId) return false;
+        if (gdgId && String(rq.gedung_id || "").trim() !== gdgId) return false;
+        if (lnId && String(rq.line_id || "").trim() !== lnId) return false;
+        if (locId && String(rq.lokasi_id || "").trim() !== locId) return false;
+
+        if (reqByVal) {
+          const reqHay = [rq.requester_name, rq.requester_nik].join(" ").toLowerCase();
+          if (!reqHay.includes(reqByVal)) return false;
+        }
+
+        const items = Array.isArray(rq.req_items) ? rq.req_items : [];
+        if (signalVal) {
+          const hasSignal = items.some((it) => String(it.kata_sinyal || "-").trim().toLowerCase().includes(signalVal));
+          if (!hasSignal) return false;
+        }
+
+        if (q) {
+          const itemHay = items.map((it) => [
+            it.nama_bahan, it.kode_produk, it.kata_sinyal, it.item_qr_token, it.record_id
+          ].join(" ")).join(" ");
+          const hay = [
+            rq.id, rq.request_code, rq.qr_token, rq.status,
+            rq.requester_name, rq.requester_nik, rq.text_print, rq.catatan,
+            rq.nama_divisi, rq.nama_departemen, rq.nama_plant, rq.nama_gedung,
+            rq.nama_line, rq.nama_lokasi, itemHay
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function onQrFilterChange() {
+      qrCurrentPage = 1;
+      renderRequests();
+    }
+
+    function applyQrFilterSubmit(e) {
+      if (e) e.preventDefault();
+      qrCurrentPage = 1;
+      renderRequests();
+    }
+
+    function resetQrFilters() {
+      const form = document.getElementById("form-filter-qr");
+      if (form) form.reset();
+      if (cascadesInitialized) {
+        bindOrgCascade(document.getElementById("fq-divisi"), document.getElementById("fq-departemen"), MASTERS, "Semua ");
+        bindFacilityCascade(
+          document.getElementById("fq-plant"),
+          document.getElementById("fq-gedung"),
+          document.getElementById("fq-line"),
+          document.getElementById("fq-lokasi"),
+          MASTERS,
+          "Semua "
+        );
+        applyOrgLockByRole(false);
+      }
+      qrCurrentPage = 1;
+      renderRequests();
+    }
+
     function renderRequests() {
-      const visibleRequests = filterRequestsByUserScope(REQUESTS);
+      const visibleRequests = getFilteredRequests();
       const totalItems = visibleRequests.length;
       const totalPages = Math.max(1, Math.ceil(totalItems / qrPageSize));
       if (qrCurrentPage > totalPages) qrCurrentPage = totalPages;
