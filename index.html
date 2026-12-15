@@ -1,3 +1,4 @@
+<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
@@ -53,8 +54,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
-    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .flash-close { background: transparent; border: 0; color: #0369a1; font-weight: 700; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
     .preview-box { border: 1px solid #bae6fd; background: #f8fcff; border-radius: 8px; padding: 14px; margin-top: 12px; }
     .preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
     .preview-textarea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -72,11 +72,9 @@
   <div id="topbar-mount"></div>
 
   <main class="container">
-    <div id="flash-box" class="flash" style="display:none;" role="status" aria-live="polite">
-      <span id="flash-text"></span>
-      <button type="button" class="flash-close" title="Tutup pesan" onclick="hideFlash()">&times;</button>
-    </div>
+    <div id="flash-box" class="flash" style="display:none;"></div>
 
+    <!-- 1. UPLOAD PDF & IMPORT EXCEL (KHUSUS ADMIN) -->
     <div id="card-upload-import" class="card no-print">
       <h3>Upload PDF SDS / Import Excel SDS</h3>
       <div style="margin-bottom:12px;">
@@ -96,6 +94,7 @@
           Mengekstrak teks PDF di browser, menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 sesuai template SDS, lalu menampilkan preview agar bisa diedit sebelum disimpan.
         </div>
 
+        <!-- PANEL PREVIEW & EDIT HASIL TERJEMAHAN PDF -->
         <div id="pdf-preview-panel" style="display:none; margin-top:14px;">
           <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
             <div>
@@ -123,11 +122,12 @@
           <select id="imp-gedung"></select>
           <select id="imp-line"></select>
           <select id="imp-lokasi"></select>
-          <button type="submit" id="btn-import-excel" class="btn">Import Excel</button>
+          <button type="submit" class="btn">Import Excel</button>
         </form>
       </div>
     </div>
 
+    <!-- 2. FILTER & DATA SDS -->
     <div class="card">
       <div class="inline no-print" style="justify-content:space-between; margin-bottom:8px;">
         <h3 style="margin:0;">Daftar Data SDS (<span id="rec-count">0</span>)</h3>
@@ -191,10 +191,8 @@
 
   <script src="./config.js"></script>
   <script>
-    const curUser = typeof requireAuthOrRedirect === "function" ? requireAuthOrRedirect() : null;
-    if (typeof renderTopbar === "function") {
-      document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
-    }
+    const curUser = requireAuthOrRedirect();
+    document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
 
     let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
@@ -260,84 +258,16 @@
 
     function showFlash(msg) {
       const box = document.getElementById("flash-box");
-      const txt = document.getElementById("flash-text");
-      if (txt) txt.textContent = msg;
-      else box.textContent = msg;
-      box.style.display = "flex";
-    }
-
-    function hideFlash() {
-      const box = document.getElementById("flash-box");
-      if (box) box.style.display = "none";
-    }
-
-    function safeEscape(val) {
-      if (typeof escapeHtml === "function") return escapeHtml(val);
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function fallbackPopulateCascade(parentEl, childEl, placeholder, items) {
-      if (!childEl) return;
-      const parentVal = parentEl ? String(parentEl.value || "") : "";
-      const filtered = parentVal
-        ? items.filter((it) => String(it.parent_id ?? "") === parentVal)
-        : items;
-      childEl.innerHTML = `<option value="">${safeEscape(placeholder)}</option>` +
-        filtered.map((it) => `<option value="${safeEscape(it.id)}">${safeEscape(it.label)}</option>`).join("");
-    }
-
-    function applyCascade(parentEl, childEl, placeholder, items) {
-      if (typeof populateCascade === "function") {
-        populateCascade(parentEl, childEl, placeholder, items);
-      } else {
-        fallbackPopulateCascade(parentEl, childEl, placeholder, items);
-      }
+      box.textContent = msg;
+      box.style.display = "block";
     }
 
     function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
-      if (!dEl || !depEl) return;
-      const allDeps = (masters.departemen || []).map((dep) => ({
-        id: dep.id,
-        label: dep.nama_departemen,
-        parent_id: dep.divisi_id
-      }));
-      dEl.innerHTML = `<option value="">${safeEscape(prefix)}Divisi</option>` +
-        (masters.divisi || []).map((d) => `<option value="${safeEscape(d.id)}">${safeEscape(d.nama_divisi)}</option>`).join("");
-      dEl.onchange = () => applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-      applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-    }
-
-    function bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, prefix) {
-      const allGedung = (masters.gedung || []).map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
-      const allLine = (masters.line || []).map((ln) => ({ id: ln.id, label: ln.nama_line, parent_id: ln.gedung_id }));
-      const allLokasi = (masters.lokasi || []).map((lk) => ({ id: lk.id, label: lk.nama_lokasi, parent_id: lk.line_id }));
-
-      if (pEl) {
-        pEl.innerHTML = `<option value="">${safeEscape(prefix)}Plant</option>` +
-          (masters.plant || []).map((p) => `<option value="${safeEscape(p.id)}">${safeEscape(p.nama_plant)}</option>`).join("");
-        pEl.onchange = () => {
-          fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (gEl) {
-        gEl.onchange = () => {
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (lnEl) {
-        lnEl.onchange = () => fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-      }
-      fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-      fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-      fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
+      const allDeps = (masters.departemen || []).map((dep) => ({ id: dep.id, label: dep.nama_departemen, parent_id: dep.divisi_id }));
+      dEl.innerHTML = `<option value="">${prefix}Divisi</option>` +
+        (masters.divisi || []).map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
+      dEl.onchange = () => populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
+      populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
     }
 
     function setupAllCascades(masters) {
@@ -348,15 +278,14 @@
       ];
       sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
         bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
-        const pEl = document.getElementById(pId);
-        const gEl = document.getElementById(gId);
-        const lnEl = document.getElementById(lnId);
-        const lEl = document.getElementById(lId);
-        if (typeof bindFacilityCascade === "function") {
-          bindFacilityCascade(pEl, gEl, lnEl, lEl, masters, pfx);
-        } else {
-          bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, pfx);
-        }
+        bindFacilityCascade(
+          document.getElementById(pId),
+          document.getElementById(gId),
+          document.getElementById(lnId),
+          document.getElementById(lId),
+          masters,
+          pfx
+        );
       });
       cascadesInitialized = true;
     }
@@ -393,21 +322,21 @@
         const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
         const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
         const docLink = r.file_url
-          ? `<a href="${safeEscape(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
-          : `<span class="muted">${safeEscape(r.source_pdf || "-")}</span>`;
+          ? `<a href="${escapeHtml(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
+          : `<span class="muted">${escapeHtml(r.source_pdf || "-")}</span>`;
         const delBtn = canDelete
-          ? `<button type="button" class="btn btn-red" onclick="deleteRecord(${Number(r.id)})">Hapus</button>`
+          ? `<button type="button" class="btn btn-red" onclick="deleteRecord(${r.id})">Hapus</button>`
           : `<span class="muted">-</span>`;
 
         return `
           <tr>
-            <td>${safeEscape(r.id)}</td>
-            <td><strong>${safeEscape(r.nama_bahan || "-")}</strong></td>
-            <td>${safeEscape(r.kode_produk || "-")}</td>
-            <td>${safeEscape(r.supplier || "-")}</td>
-            <td>${safeEscape(r.kata_sinyal || "-")}</td>
-            <td>${safeEscape(orgText)}</td>
-            <td>${safeEscape(facText)}</td>
+            <td>${r.id}</td>
+            <td><strong>${escapeHtml(r.nama_bahan || "-")}</strong></td>
+            <td>${escapeHtml(r.kode_produk || "-")}</td>
+            <td>${escapeHtml(r.supplier || "-")}</td>
+            <td>${escapeHtml(r.kata_sinyal || "-")}</td>
+            <td>${escapeHtml(orgText)}</td>
+            <td>${escapeHtml(facText)}</td>
             <td>${docLink}</td>
             <td class="no-print">${delBtn}</td>
           </tr>`;
@@ -447,24 +376,20 @@
         setupAllCascades(MASTERS);
       }
 
-      try {
-        const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
-        if (!res || !res.ok) {
-          showFlash((res && res.message) || "Gagal memuat data.");
-          return;
-        }
-        MASTERS = res.masters || MASTERS;
-        if (typeof setCachedMasters === "function" && res.masters) {
-          setCachedMasters(res.masters);
-        }
-        RECORDS = Array.isArray(res.records) ? res.records : [];
-        if (!cascadesInitialized) {
-          setupAllCascades(MASTERS);
-        }
-        renderRecords();
-      } catch (err) {
-        showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
+      const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
+      if (!res.ok) {
+        showFlash(res.message || "Gagal memuat data.");
+        return;
       }
+      MASTERS = res.masters || MASTERS;
+      if (typeof setCachedMasters === "function" && res.masters) {
+        setCachedMasters(res.masters);
+      }
+      RECORDS = res.records || [];
+      if (!cascadesInitialized) {
+        setupAllCascades(MASTERS);
+      }
+      renderRecords();
     }
 
     function resetSdsFilter() {
@@ -625,14 +550,14 @@
       );
       const m = cleanText.match(rx);
       if (m && m[1]) {
-        const val = String(m[1]).replace(/\\[Hal\\s*\\d+\\]/g, " ").replace(/\\s+/g, " ").trim();
+        const val = String(m[1]).replace(/\[Hal\s*\d+\]/g, " ").replace(/\s+/g, " ").trim();
         if (val.length >= 4) return basicTranslateToId_(val.slice(0, maxLen));
       }
       return "-";
     }
 
     function heuristicMapPdfTextToTemplate_(pdfText, fallbackName) {
-      const clean = String(pdfText || "").replace(/\\[Hal\\s*\\d+\\]/g, " ").replace(/\\s+/g, " ").trim();
+      const clean = String(pdfText || "").replace(/\[Hal\s*\d+\]/g, " ").replace(/\s+/g, " ").trim();
       const pick = (patterns) => {
         for (const rx of patterns) {
           const m = clean.match(rx);
@@ -644,100 +569,84 @@
       };
 
       const rawSignal = pick([
-        /(?:signal\\s*word|kata\\s*sinyal)\\s*[:\\-]?\\s*(danger|warning|bahaya|awas)/i
+        /(?:signal\s*word|kata\s*sinyal)\s*[:\-]?\s*(danger|warning|bahaya|awas)/i
       ]);
       const kataSinyal =
         /danger|bahaya/i.test(rawSignal) ? "Bahaya" :
         /warning|awas/i.test(rawSignal) ? "Awas" : "-";
 
       const parsedName = pick([
-        /(?:product\\s*name|chemical\\s*name|nama\\s*bahan(?:\\s*kimia)?)\\s*[:\\-]?\\s*([A-Za-z0-9\\-\\s.,()/+]{2,100})/i
+        /(?:product\s*name|chemical\s*name|nama\s*bahan(?:\s*kimia)?)\s*[:\-]?\s*([A-Za-z0-9\-\s.,()/+]{2,100})/i
       ]);
+
+      const sec3 = extractSectionChunk_(clean, 3, 380);
+      const sec4 = extractSectionChunk_(clean, 4, 420);
+      const sec5 = extractSectionChunk_(clean, 5, 380);
+      const sec6 = extractSectionChunk_(clean, 6, 380);
+      const sec9 = extractSectionChunk_(clean, 9, 380);
+      const sec10 = extractSectionChunk_(clean, 10, 360);
+      const sec11 = extractSectionChunk_(clean, 11, 360);
+      const sec12 = extractSectionChunk_(clean, 12, 360);
+      const sec13 = extractSectionChunk_(clean, 13, 360);
+      const sec15 = extractSectionChunk_(clean, 15, 360);
+      const sec16 = extractSectionChunk_(clean, 16, 360);
 
       return translateDraftFieldsToId_({
         nama_bahan: parsedName !== "-" ? parsedName : fallbackName,
         kode_produk: pick([
-          /(?:product\\s*code|item\\s*code|kode\\s*produk(?:\\s*bahan\\s*kimia)?)\\s*[:\\-]?\\s*([A-Za-z0-9\\-_/.]{2,50})/i
+          /(?:product\s*code|item\s*code|kode\s*produk(?:\s*bahan\s*kimia)?)\s*[:\-]?\s*([A-Za-z0-9\-_/.]{2,50})/i
         ]),
         supplier: pick([
-          /(?:supplier|manufacturer|pabrik\\s*pembuat(?:\\/supplier)?)\\s*[:\\-]?\\s*([A-Za-z0-9\\-\\s.,()&/]{2,120})/i
+          /(?:supplier|manufacturer|pabrik\s*pembuat(?:\/supplier)?)\s*[:\-]?\s*([A-Za-z0-9\-\s.,()&/]{2,120})/i
         ]),
         tgl_dibuat: pick([
-          /(?:date\\s*of\\s*issue|issue\\s*date|revision\\s*date|tanggal\\s*dibuat|tanggal\\s*efektif)\\s*[:\\-]?\\s*([0-9A-Za-z\\-\\/ ]{4,30})/i
+          /(?:date\s*of\s*issue|issue\s*date|revision\s*date|tanggal\s*dibuat|tanggal\s*efektif)\s*[:\-]?\s*([0-9A-Za-z\-\/ ]{4,30})/i
         ]),
         kata_sinyal: kataSinyal,
         pernyataan_bahaya: basicTranslateToId_(pick([
-          /(?:hazard\\s*statements?|pernyataan\\s*bahaya)\\s*[:\\-]?\\s*([^.;]{5,240})/i
+          /(?:hazard\s*statements?|pernyataan\s*bahaya)\s*[:\-]?\s*([^.;]{5,240})/i
         ])),
-        skor_kesehatan: pick([/(?:health|kesehatan)\\s*[:\\-]?\\s*([0-4])/i]),
-        skor_kebakaran: pick([/(?:flammability|fire|kebakaran)\\s*[:\\-]?\\s*([0-4])/i]),
-        skor_reaktivitas: pick([/(?:reactivity|reaktivitas)\\s*[:\\-]?\\s*([0-4])/i]),
-        seksi_3_komposisi: extractSectionChunk_(clean, 3, 380),
-        seksi_4_p3k: extractSectionChunk_(clean, 4, 420),
-        seksi_5_kebakaran: extractSectionChunk_(clean, 5, 380),
-        seksi_6_tumpahan: extractSectionChunk_(clean, 6, 380),
+        skor_kesehatan: pick([/(?:health|kesehatan)\s*[:\-]?\s*([0-4])/i]),
+        skor_kebakaran: pick([/(?:flammability|fire|kebakaran)\s*[:\-]?\s*([0-4])/i]),
+        skor_reaktivitas: pick([/(?:reactivity|reaktivitas)\s*[:\-]?\s*([0-4])/i]),
+        seksi_3_komposisi: sec3,
+        seksi_4_p3k: sec4,
+        seksi_5_kebakaran: sec5,
+        seksi_6_tumpahan: sec6,
         penanganan: basicTranslateToId_(pick([
-          /(?:precautions\\s*for\\s*safe\\s*handling|handling|penanganan)\\s*[:\\-]?\\s*([^.;]{5,240})/i
+          /(?:precautions\s*for\s*safe\s*handling|handling|penanganan)\s*[:\-]?\s*([^.;]{5,240})/i
         ])),
         penyimpanan: basicTranslateToId_(pick([
-          /(?:conditions\\s*for\\s*safe\\s*storage|storage|penyimpanan)\\s*[:\\-]?\\s*([^.;]{5,240})/i
+          /(?:conditions\s*for\s*safe\s*storage|storage|penyimpanan)\s*[:\-]?\s*([^.;]{5,240})/i
         ])),
         apd_napas: basicTranslateToId_(pick([
-          /(?:respiratory\\s*protection|perlindungan\\s*pernapasan)\\s*[:\\-]?\\s*([^.;]{3,160})/i
+          /(?:respiratory\s*protection|perlindungan\s*pernapasan)\s*[:\-]?\s*([^.;]{3,160})/i
         ])),
         apd_tangan: basicTranslateToId_(pick([
-          /(?:hand\\s*protection|perlindungan\\s*tangan)\\s*[:\\-]?\\s*([^.;]{3,160})/i
+          /(?:hand\s*protection|perlindungan\s*tangan)\s*[:\-]?\s*([^.;]{3,160})/i
         ])),
         apd_mata: basicTranslateToId_(pick([
-          /(?:eye\\s*protection|perlindungan\\s*mata)\\s*[:\\-]?\\s*([^.;]{3,160})/i
+          /(?:eye\s*protection|perlindungan\s*mata)\s*[:\-]?\s*([^.;]{3,160})/i
         ])),
         apd_kulit: basicTranslateToId_(pick([
-          /(?:skin\\s*and\\s*body\\s*protection|skin\\s*protection|perlindungan\\s*kulit)\\s*[:\\-]?\\s*([^.;]{3,160})/i
+          /(?:skin\s*and\s*body\s*protection|skin\s*protection|perlindungan\s*kulit)\s*[:\-]?\s*([^.;]{3,160})/i
         ])),
-        seksi_9_fisik_kimia: extractSectionChunk_(clean, 9, 380),
-        seksi_10_stabilitas: extractSectionChunk_(clean, 10, 360),
-        seksi_11_toksikologi: extractSectionChunk_(clean, 11, 360),
-        seksi_12_ekologi: extractSectionChunk_(clean, 12, 360),
-        seksi_13_limbah: extractSectionChunk_(clean, 13, 360),
+        seksi_9_fisik_kimia: sec9,
+        seksi_10_stabilitas: sec10,
+        seksi_11_toksikologi: sec11,
+        seksi_12_ekologi: sec12,
+        seksi_13_limbah: sec13,
         transport_imdg: pick([
-          /(?:imdg(?:\\s*code)?|imo\\/imdg)\\s*[:\\-]?\\s*([A-Za-z0-9\\-\\s.,/]{2,80})/i
+          /(?:imdg(?:\s*code)?|imo\/imdg)\s*[:\-]?\s*([A-Za-z0-9\-\s.,/]{2,80})/i
         ]) || "N/A",
-        seksi_15_peraturan: extractSectionChunk_(clean, 15, 360),
-        seksi_16_lainnya: extractSectionChunk_(clean, 16, 360),
+        seksi_15_peraturan: sec15,
+        seksi_16_lainnya: sec16,
         sections_map: Object.assign({}, DEFAULT_FIELD_SECTIONS)
       });
     }
 
-    function stripJsonFence_(raw) {
-      const s = String(raw || "").trim();
-      if (s.startsWith("```")) {
-        return s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-      }
-      return s;
-    }
-
-    async function callGeminiModel_(modelName, prompt, apiKey) {
-      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok || data.error) {
-        const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
-        const err = new Error(msg);
-        err.status = resp.status;
-        throw err;
-      }
-      const rawText = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || "{}";
-      return JSON.parse(stripJsonFence_(rawText));
-    }
-
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
       const prompt = [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
@@ -749,27 +658,20 @@
         pdfText.slice(0, 24000)
       ].join("\n");
 
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
-      let parsed = null;
-      let lastErr = null;
-
-      for (const m of models) {
-        try {
-          parsed = await callGeminiModel_(m, prompt, apiKey);
-          break;
-        } catch (err) {
-          lastErr = err;
-          if (err && err.status === 404) {
-            continue;
-          }
-          throw err;
-        }
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        throw new Error((data.error && data.error.message) || "Gagal memanggil Gemini API");
       }
-
-      if (!parsed) {
-        throw lastErr || new Error("Gagal mendapatkan respons JSON dari Gemini");
-      }
-
+      const rawText = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || "{}";
+      const parsed = JSON.parse(rawText);
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
       return translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
@@ -822,8 +724,7 @@
           const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey);
           return { parsed: gemRes, detectedSections, sourceMode: "Terjemahan Gemini AI (16 Seksi)" };
         } catch (err) {
-          const errMsg = (err && err.message) || "Error tidak diketahui";
-          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia.");
+          console.warn("Gemini translation fallback ke kamus lokal:", err);
         }
       }
       return {
@@ -898,15 +799,15 @@
           : "Mengacu pada pemetaan lengkap Seksi 1 s/d Seksi 16 Template SDS";
 
         const fieldLabel = (labelText, fieldKey) =>
-          `${safeEscape(labelText)} <span class="sec-tag">${safeEscape(secMap[fieldKey] || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
+          `${escapeHtml(labelText)} <span class="sec-tag">${escapeHtml(secMap[fieldKey] || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
 
         return `
           <div class="preview-box" id="pdf-draft-card-${idx}">
             <div class="inline" style="justify-content:space-between;">
               <div>
-                <strong>File #${idx + 1}: ${safeEscape(draft.filename)}</strong>
-                <span class="muted"> (${safeEscape(draft.sourceMode)})</span>
-                <div class="muted">${safeEscape(secSummary)}</div>
+                <strong>File #${idx + 1}: ${escapeHtml(draft.filename)}</strong>
+                <span class="muted"> (${escapeHtml(draft.sourceMode)})</span>
+                <div class="muted">${escapeHtml(secSummary)}</div>
               </div>
               <div class="inline">
                 <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan ke Database</button>
@@ -917,114 +818,114 @@
             <div class="preview-grid">
               <div class="field-group">
                 <label>${fieldLabel("Nama Bahan Kimia", "nama_bahan")}</label>
-                <input type="text" id="pv-${idx}-nama_bahan" value="${safeEscape(p.nama_bahan || "-")}" />
+                <input type="text" id="pv-${idx}-nama_bahan" value="${escapeHtml(p.nama_bahan || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Kode Produk Bahan Kimia", "kode_produk")}</label>
-                <input type="text" id="pv-${idx}-kode_produk" value="${safeEscape(p.kode_produk || "-")}" />
+                <input type="text" id="pv-${idx}-kode_produk" value="${escapeHtml(p.kode_produk || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Pabrik Pembuat / Supplier", "supplier")}</label>
-                <input type="text" id="pv-${idx}-supplier" value="${safeEscape(p.supplier || "-")}" />
+                <input type="text" id="pv-${idx}-supplier" value="${escapeHtml(p.supplier || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Tanggal Dibuat", "tgl_dibuat")}</label>
-                <input type="text" id="pv-${idx}-tgl_dibuat" value="${safeEscape(p.tgl_dibuat || "-")}" />
+                <input type="text" id="pv-${idx}-tgl_dibuat" value="${escapeHtml(p.tgl_dibuat || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Kata Sinyal", "kata_sinyal")}</label>
-                <input type="text" id="pv-${idx}-kata_sinyal" value="${safeEscape(p.kata_sinyal || "-")}" />
+                <input type="text" id="pv-${idx}-kata_sinyal" value="${escapeHtml(p.kata_sinyal || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Skor Kesehatan (0-4)", "skor_kesehatan")}</label>
-                <input type="text" id="pv-${idx}-skor_kesehatan" value="${safeEscape(p.skor_kesehatan || "-")}" />
+                <input type="text" id="pv-${idx}-skor_kesehatan" value="${escapeHtml(p.skor_kesehatan || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Skor Kebakaran (0-4)", "skor_kebakaran")}</label>
-                <input type="text" id="pv-${idx}-skor_kebakaran" value="${safeEscape(p.skor_kebakaran || "-")}" />
+                <input type="text" id="pv-${idx}-skor_kebakaran" value="${escapeHtml(p.skor_kebakaran || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Skor Reaktivitas (0-4)", "skor_reaktivitas")}</label>
-                <input type="text" id="pv-${idx}-skor_reaktivitas" value="${safeEscape(p.skor_reaktivitas || "-")}" />
+                <input type="text" id="pv-${idx}-skor_reaktivitas" value="${escapeHtml(p.skor_reaktivitas || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Perlindungan Pernapasan", "apd_napas")}</label>
-                <input type="text" id="pv-${idx}-apd_napas" value="${safeEscape(p.apd_napas || "-")}" />
+                <input type="text" id="pv-${idx}-apd_napas" value="${escapeHtml(p.apd_napas || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Perlindungan Tangan", "apd_tangan")}</label>
-                <input type="text" id="pv-${idx}-apd_tangan" value="${safeEscape(p.apd_tangan || "-")}" />
+                <input type="text" id="pv-${idx}-apd_tangan" value="${escapeHtml(p.apd_tangan || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Perlindungan Mata", "apd_mata")}</label>
-                <input type="text" id="pv-${idx}-apd_mata" value="${safeEscape(p.apd_mata || "-")}" />
+                <input type="text" id="pv-${idx}-apd_mata" value="${escapeHtml(p.apd_mata || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Perlindungan Kulit", "apd_kulit")}</label>
-                <input type="text" id="pv-${idx}-apd_kulit" value="${safeEscape(p.apd_kulit || "-")}" />
+                <input type="text" id="pv-${idx}-apd_kulit" value="${escapeHtml(p.apd_kulit || "-")}" />
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Transportasi IMO / IMDG", "transport_imdg")}</label>
-                <input type="text" id="pv-${idx}-transport_imdg" value="${safeEscape(p.transport_imdg || "N/A")}" />
+                <input type="text" id="pv-${idx}-transport_imdg" value="${escapeHtml(p.transport_imdg || "N/A")}" />
               </div>
             </div>
 
             <div class="preview-textarea-grid">
               <div class="field-group">
                 <label>${fieldLabel("Pernyataan Bahaya", "pernyataan_bahaya")}</label>
-                <textarea id="pv-${idx}-pernyataan_bahaya">${safeEscape(p.pernyataan_bahaya || "-")}</textarea>
+                <textarea id="pv-${idx}-pernyataan_bahaya">${escapeHtml(p.pernyataan_bahaya || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Informasi Komposisi", "seksi_3_komposisi")}</label>
-                <textarea id="pv-${idx}-seksi_3_komposisi">${safeEscape(p.seksi_3_komposisi || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_3_komposisi">${escapeHtml(p.seksi_3_komposisi || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Tindakan Pertama pada Kecelakaan (P3K)", "seksi_4_p3k")}</label>
-                <textarea id="pv-${idx}-seksi_4_p3k">${safeEscape(p.seksi_4_p3k || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_4_p3k">${escapeHtml(p.seksi_4_p3k || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Tindakan Penanggulangan Kebakaran", "seksi_5_kebakaran")}</label>
-                <textarea id="pv-${idx}-seksi_5_kebakaran">${safeEscape(p.seksi_5_kebakaran || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_5_kebakaran">${escapeHtml(p.seksi_5_kebakaran || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Tindakan terhadap Tumpahan & Kebocoran", "seksi_6_tumpahan")}</label>
-                <textarea id="pv-${idx}-seksi_6_tumpahan">${safeEscape(p.seksi_6_tumpahan || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_6_tumpahan">${escapeHtml(p.seksi_6_tumpahan || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Penanganan Aman", "penanganan")}</label>
-                <textarea id="pv-${idx}-penanganan">${safeEscape(p.penanganan || "-")}</textarea>
+                <textarea id="pv-${idx}-penanganan">${escapeHtml(p.penanganan || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Penyimpanan Aman", "penyimpanan")}</label>
-                <textarea id="pv-${idx}-penyimpanan">${safeEscape(p.penyimpanan || "-")}</textarea>
+                <textarea id="pv-${idx}-penyimpanan">${escapeHtml(p.penyimpanan || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Karakteristik Fisik & Kimiawi", "seksi_9_fisik_kimia")}</label>
-                <textarea id="pv-${idx}-seksi_9_fisik_kimia">${safeEscape(p.seksi_9_fisik_kimia || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_9_fisik_kimia">${escapeHtml(p.seksi_9_fisik_kimia || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Data Reaktivitas & Stabilitas", "seksi_10_stabilitas")}</label>
-                <textarea id="pv-${idx}-seksi_10_stabilitas">${safeEscape(p.seksi_10_stabilitas || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_10_stabilitas">${escapeHtml(p.seksi_10_stabilitas || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Informasi Toksikologi", "seksi_11_toksikologi")}</label>
-                <textarea id="pv-${idx}-seksi_11_toksikologi">${safeEscape(p.seksi_11_toksikologi || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_11_toksikologi">${escapeHtml(p.seksi_11_toksikologi || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Informasi Ekologi", "seksi_12_ekologi")}</label>
-                <textarea id="pv-${idx}-seksi_12_ekologi">${safeEscape(p.seksi_12_ekologi || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_12_ekologi">${escapeHtml(p.seksi_12_ekologi || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Pembuangan Limbah", "seksi_13_limbah")}</label>
-                <textarea id="pv-${idx}-seksi_13_limbah">${safeEscape(p.seksi_13_limbah || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_13_limbah">${escapeHtml(p.seksi_13_limbah || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Informasi Peraturan", "seksi_15_peraturan")}</label>
-                <textarea id="pv-${idx}-seksi_15_peraturan">${safeEscape(p.seksi_15_peraturan || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_15_peraturan">${escapeHtml(p.seksi_15_peraturan || "-")}</textarea>
               </div>
               <div class="field-group">
                 <label>${fieldLabel("Informasi Lainnya", "seksi_16_lainnya")}</label>
-                <textarea id="pv-${idx}-seksi_16_lainnya">${safeEscape(p.seksi_16_lainnya || "-")}</textarea>
+                <textarea id="pv-${idx}-seksi_16_lainnya">${escapeHtml(p.seksi_16_lainnya || "-")}</textarea>
               </div>
             </div>
           </div>
@@ -1067,8 +968,8 @@
         lokasi_id: document.getElementById("pdf-lokasi").value
       }, "POST");
 
-      if (res && res.message) showFlash(res.message);
-      if (res && res.ok) {
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
         recCurrentPage = 1;
         await loadBootstrap();
         return true;
@@ -1197,7 +1098,7 @@
       function extractExcelSectionBody(secNumber) {
         let startRow = -1;
         const secRx = new RegExp(`^s\\s*e\\s*k\\s*s\\s*i\\s*0?${secNumber}\\b|^seksi\\s*0?${secNumber}\\b`, "i");
-        const nextSecRx = /^s\\s*e\\s*k\\s*s\\s*i\\s*\\d+\\b|^seksi\\s*\\d+\\b/i;
+        const nextSecRx = /^s\s*e\s*k\s*s\s*i\s*\d+\b|^seksi\s*\d+\b/i;
 
         for (let r = 0; r < grid.length; r++) {
           const joined = grid[r].filter(Boolean).join(" ").trim();
@@ -1248,7 +1149,7 @@
         if (transportImdg !== "N/A") break;
       }
 
-      const fallbackName = file.name.replace(/\\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
+      const fallbackName = file.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
       const namaBahan = extractAfterColon(["nama bahan kimia", "nama bahan"], 2, true);
 
       return [{
@@ -1314,8 +1215,6 @@
         PDF_DRAFTS = drafts;
         renderPdfPreviewPanel();
         showFlash(`Preview siap (${drafts.length} file — Seksi 1 s/d 16). Silakan edit field bila perlu lalu klik "Simpan ke Database".`);
-      } catch (err) {
-        showFlash("Gagal memproses PDF: " + ((err && err.message) || "Unknown error"));
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -1330,36 +1229,27 @@
       const inputFiles = Array.from(document.getElementById("imp-files").files || []);
       if (!inputFiles.length) return;
 
-      const btn = document.getElementById("btn-import-excel");
-      try {
-        if (btn) btn.disabled = true;
-        const encoded = await Promise.all(inputFiles.map(async (f) => ({
-          filename: f.name,
-          mime: f.type || "application/octet-stream",
-          base64: await fileToBase64(f),
-          rows: await parseExcelFileToRows(f)
-        })));
+      const encoded = await Promise.all(inputFiles.map(async (f) => ({
+        filename: f.name,
+        mime: f.type || "application/octet-stream",
+        base64: await fileToBase64(f),
+        rows: await parseExcelFileToRows(f)
+      })));
 
-        const res = await callApi("import_excel", {
-          files: encoded,
-          divisi_id: document.getElementById("imp-divisi").value,
-          departemen_id: document.getElementById("imp-departemen").value,
-          plant_id: document.getElementById("imp-plant").value,
-          gedung_id: document.getElementById("imp-gedung").value,
-          line_id: document.getElementById("imp-line").value,
-          lokasi_id: document.getElementById("imp-lokasi").value
-        }, "POST");
-        if (res && res.message) showFlash(res.message);
-        if (res && res.ok) {
-          e.target.reset();
-          setupAllCascades(MASTERS);
-          recCurrentPage = 1;
-          await loadBootstrap();
-        }
-      } catch (err) {
-        showFlash("Gagal mengimpor Excel: " + ((err && err.message) || "Unknown error"));
-      } finally {
-        if (btn) btn.disabled = false;
+      const res = await callApi("import_excel", {
+        files: encoded,
+        divisi_id: document.getElementById("imp-divisi").value,
+        departemen_id: document.getElementById("imp-departemen").value,
+        plant_id: document.getElementById("imp-plant").value,
+        gedung_id: document.getElementById("imp-gedung").value,
+        line_id: document.getElementById("imp-line").value,
+        lokasi_id: document.getElementById("imp-lokasi").value
+      }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) {
+        e.target.reset();
+        recCurrentPage = 1;
+        loadBootstrap();
       }
     });
 
@@ -1375,13 +1265,9 @@
         return;
       }
       if (!confirm("Hapus data SDS #" + id + "?")) return;
-      try {
-        const res = await callApi("delete_record", { id }, "POST");
-        if (res && res.message) showFlash(res.message);
-        if (res && res.ok) await loadBootstrap();
-      } catch (err) {
-        showFlash("Gagal menghapus data: " + ((err && err.message) || "Unknown error"));
-      }
+      const res = await callApi("delete_record", { id }, "POST");
+      if (res.message) showFlash(res.message);
+      if (res.ok) loadBootstrap();
     }
 
     applyRoleVisibility();
