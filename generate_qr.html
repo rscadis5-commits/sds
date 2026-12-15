@@ -216,6 +216,12 @@
             </select>
           </div>
           <div class="modal-field">
+            <label for="fq-item">Item / Bahan SDS</label>
+            <select id="fq-item" onchange="onQrFilterChange()">
+              <option value="">Semua Item / Bahan</option>
+            </select>
+          </div>
+          <div class="modal-field">
             <label for="fq-requester">Pemohon (Nama / NIK)</label>
             <input type="text" id="fq-requester" placeholder="Nama atau NIK pemohon..." oninput="onQrFilterChange()" />
           </div>
@@ -527,6 +533,33 @@
       }
     }
 
+    function refreshItemFilterDropdown() {
+      const fqItem = document.getElementById("fq-item");
+      if (!fqItem) return;
+      const prevVal = fqItem.value;
+
+      const opts = ['<option value="">Semua Item / Bahan</option>'];
+      (ALL_RECORDS || []).forEach((r) => {
+        const name = String(r.nama_bahan || "-").trim();
+        const code = String(r.kode_produk || "-").trim();
+        const label = `[#${r.id}] ${name}${code && code !== "-" ? " (" + code + ")" : ""}`;
+        opts.push(`<option value="${escapeHtml(r.id)}">${escapeHtml(label)}</option>`);
+      });
+
+      const reqItemNames = new Set();
+      (REQUESTS || []).forEach((rq) => {
+        (Array.isArray(rq.req_items) ? rq.req_items : []).forEach((it) => {
+          const nm = String(it.nama_bahan || "").trim();
+          if (nm && nm !== "-") reqItemNames.add(nm);
+        });
+      });
+
+      fqItem.innerHTML = opts.join("");
+      if (prevVal && Array.from(fqItem.options).some((o) => String(o.value) === String(prevVal))) {
+        fqItem.value = prevVal;
+      }
+    }
+
     function addSelectedItemToDraft() {
       const sel = document.getElementById("picker-record-id");
       const qtyInput = document.getElementById("picker-qty");
@@ -835,6 +868,7 @@
       const q = String((document.getElementById("fq-q") && document.getElementById("fq-q").value) || "").trim().toLowerCase();
       const statusVal = String((document.getElementById("fq-status") && document.getElementById("fq-status").value) || "").trim().toLowerCase();
       const signalVal = String((document.getElementById("fq-signal") && document.getElementById("fq-signal").value) || "").trim().toLowerCase();
+      const itemVal = String((document.getElementById("fq-item") && document.getElementById("fq-item").value) || "").trim();
       const reqByVal = String((document.getElementById("fq-requester") && document.getElementById("fq-requester").value) || "").trim().toLowerCase();
       const divId = String((document.getElementById("fq-divisi") && document.getElementById("fq-divisi").value) || "").trim();
       const depId = String((document.getElementById("fq-departemen") && document.getElementById("fq-departemen").value) || "").trim();
@@ -858,6 +892,20 @@
         }
 
         const items = Array.isArray(rq.req_items) ? rq.req_items : [];
+        if (itemVal) {
+          const recObj = (ALL_RECORDS || []).find((r) => String(r.id) === itemVal);
+          const targetName = String((recObj && recObj.nama_bahan) || "").trim().toLowerCase();
+          const targetCode = String((recObj && recObj.kode_produk) || "").trim().toLowerCase();
+          const hasItem = items.some((it) => {
+            if (String(it.record_id || "").trim() === itemVal) return true;
+            const itName = String(it.nama_bahan || "").trim().toLowerCase();
+            const itCode = String(it.kode_produk || "").trim().toLowerCase();
+            if (targetName && itName === targetName) return true;
+            if (targetCode && targetCode !== "-" && itCode === targetCode) return true;
+            return false;
+          });
+          if (!hasItem) return false;
+        }
         if (signalVal) {
           const hasSignal = items.some((it) => String(it.kata_sinyal || "-").trim().toLowerCase().includes(signalVal));
           if (!hasSignal) return false;
@@ -1235,6 +1283,7 @@
         applyOrgLockByRole(false);
       }
       refreshItemDropdown();
+      refreshItemFilterDropdown();
       renderDraftItemsList();
       renderRequests();
     }
