@@ -87,6 +87,9 @@
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
           <input type="password" id="pdf-gemini-key" placeholder="Gemini API Key (opsional)" style="width:190px;" />
           <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
+          <select id="pdf-gemini-model" title="Pilih Model Gemini" style="max-width:210px;">
+            <option value="">Auto (Pilih Otomatis)</option>
+          </select>
           <select id="pdf-divisi"></select>
           <select id="pdf-departemen"></select>
           <select id="pdf-plant"></select>
@@ -239,12 +242,39 @@
     };
 
     const savedKey = sessionStorage.getItem("sds_gemini_api_key") || "";
+    const savedModel = sessionStorage.getItem("sds_gemini_model") || "";
     const keyInput = document.getElementById("pdf-gemini-key");
+    const modelSelect = document.getElementById("pdf-gemini-model");
     if (keyInput && savedKey) keyInput.value = savedKey;
     if (keyInput) {
       keyInput.addEventListener("change", () => {
         sessionStorage.setItem("sds_gemini_api_key", keyInput.value.trim());
       });
+    }
+    if (modelSelect) {
+      if (savedModel) {
+        modelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
+      }
+      modelSelect.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_model", modelSelect.value);
+      });
+    }
+
+    function populateGeminiModelSelect_(models, preferredSelected = "") {
+      const sel = document.getElementById("pdf-gemini-model");
+      if (!sel) return;
+      const list = Array.isArray(models) ? models : [];
+      const currentVal = preferredSelected || sel.value || sessionStorage.getItem("sds_gemini_model") || "";
+      const options = ['<option value="">Auto (Pilih Otomatis)</option>'];
+      list.forEach((m) => {
+        const selectedAttr = m === currentVal ? " selected" : "";
+        options.push(`<option value="${safeEscape(m)}"${selectedAttr}>${safeEscape(m)}</option>`);
+      });
+      if (currentVal && !list.includes(currentVal)) {
+        options.push(`<option value="${safeEscape(currentVal)}" selected>${safeEscape(currentVal)}</option>`);
+      }
+      sel.innerHTML = options.join("");
+      sessionStorage.setItem("sds_gemini_model", sel.value);
     }
 
     function getActiveUser() {
@@ -764,15 +794,21 @@
           return;
         }
         const ordered = [
+          ...models.filter((m) => /^gemini-flash-latest$/i.test(m)),
           ...models.filter((m) => /^gemini-2\.5-flash$/i.test(m)),
           ...models.filter((m) => /^gemini-2\.0-flash$/i.test(m)),
-          ...models.filter((m) => /flash/i.test(m) && !/^gemini-(2\.5|2\.0)-flash$/i.test(m)),
+          ...models.filter((m) => /flash/i.test(m) && !/^(gemini-flash-latest|gemini-2\.5-flash|gemini-2\.0-flash)$/i.test(m)),
           ...models.filter((m) => !/flash/i.test(m))
         ];
 
+        const chosenManual = String((modelSelect && modelSelect.value) || "").trim();
+        const tryOrder = chosenManual
+          ? [chosenManual, ...ordered.filter((m) => m !== chosenManual)]
+          : ordered;
+
         let activeModel = "";
         let lastCheckErr = null;
-        for (const m of ordered) {
+        for (const m of tryOrder) {
           try {
             await callGeminiModel_(m, 'Balas dengan JSON {"status":"ok"}', apiKey);
             activeModel = m;
@@ -790,7 +826,8 @@
           throw lastCheckErr || new Error("Tidak ada model teks Gemini yang merespons sukses.");
         }
 
-        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia).`);
+        populateGeminiModelSelect_(models, chosenManual || activeModel);
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — bisa dipilih di dropdown).`);
       } catch (err) {
         const msg = (err && err.message) || "Error tidak diketahui";
         showFlash(`Check API GAGAL: ${msg}`);
@@ -825,6 +862,9 @@
 
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
       const cleanKey = String(apiKey || "").trim();
+      const selEl = document.getElementById("pdf-gemini-model");
+      const selectedModel = String((selEl && selEl.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
+
       const prompt = [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
@@ -833,10 +873,14 @@
         "Ringkas namun informatif dalam Bahasa Indonesia. Jika suatu field tidak ditemukan, isi dengan '-'.",
         `Nama file fallback: ${fallbackName}`,
         "Isi teks PDF:",
-        pdfText.slice(0, 24000)
+        pdfText.slice(0, 18000)
       ].join("\n");
 
-      const candidateModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+      const defaultCandidates = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+      const candidateModels = selectedModel
+        ? [selectedModel, ...defaultCandidates.filter((x) => x !== selectedModel)]
+        : defaultCandidates;
+
       let parsed = null;
       let lastErr = null;
       let usedModel = "";
@@ -848,7 +892,7 @@
           break;
         } catch (err) {
           lastErr = err;
-          if (err && (err.status === 404 || err.status === 429)) {
+          if (err && (err.status === 400 || err.status === 404 || err.status === 429 || err.status === 503)) {
             continue;
           }
           throw err;
@@ -858,8 +902,10 @@
       if (!parsed) {
         try {
           const discovered = await listAvailableGeminiModels_(cleanKey);
+          populateGeminiModelSelect_(discovered, selectedModel);
           const flashFirst = [
-            ...discovered.filter((name) => /flash/i.test(name)),
+            ...discovered.filter((name) => /gemini-flash-latest/i.test(name)),
+            ...discovered.filter((name) => /flash/i.test(name) && !/gemini-flash-latest/i.test(name)),
             ...discovered.filter((name) => !/flash/i.test(name))
           ];
           for (const m of flashFirst) {
@@ -870,7 +916,7 @@
               break;
             } catch (err) {
               lastErr = err;
-              if (err && (err.status === 404 || err.status === 429)) {
+              if (err && (err.status === 400 || err.status === 404 || err.status === 429 || err.status === 503)) {
                 continue;
               }
               throw err;
@@ -888,7 +934,7 @@
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
       const out = translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
-      out._geminiModel = usedModel || "gemini";
+      out._geminiModel = usedModel || selectedModel || "gemini";
       return out;
     }
 
