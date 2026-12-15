@@ -86,6 +86,7 @@
         <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
           <input type="password" id="pdf-gemini-key" placeholder="Gemini API Key (opsional)" style="width:190px;" />
+          <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
           <select id="pdf-divisi"></select>
           <select id="pdf-departemen"></select>
           <select id="pdf-plant"></select>
@@ -739,6 +740,44 @@
       }
       const rawText = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || "{}";
       return JSON.parse(stripJsonFence_(rawText));
+    }
+
+    async function checkGeminiApiKey() {
+      const btn = document.getElementById("btn-check-gemini");
+      const keyEl = document.getElementById("pdf-gemini-key");
+      const apiKey = String((keyEl && keyEl.value) || "").trim();
+      if (!apiKey) {
+        showFlash("Isi Gemini API Key terlebih dahulu sebelum klik Check API.");
+        if (keyEl) keyEl.focus();
+        return;
+      }
+      sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Mengecek...";
+        }
+        showFlash("Sedang mengecek koneksi & kuota Gemini API Key...");
+        const models = await listAvailableGeminiModels_(apiKey);
+        if (!models.length) {
+          showFlash("API Key terhubung, tetapi tidak ada model generateContent yang tersedia.");
+          return;
+        }
+        const preferred = models.find((m) => /gemini-2\.5-flash/i.test(m))
+          || models.find((m) => /flash/i.test(m))
+          || models[0];
+
+        await callGeminiModel_(preferred, 'Balas dengan JSON {"status":"ok"}', apiKey);
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${preferred} (total ${models.length} model tersedia).`);
+      } catch (err) {
+        const msg = (err && err.message) || "Error tidak diketahui";
+        showFlash(`Check API GAGAL: ${msg}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Check API";
+        }
+      }
     }
 
     async function listAvailableGeminiModels_(apiKey) {
