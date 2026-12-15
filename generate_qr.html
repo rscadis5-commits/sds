@@ -256,16 +256,6 @@
             <input type="text" id="fq-q" placeholder="Cari REQ, QR-REQ, QR-ITM, bahan, kode produk..." oninput="onQrFilterChange()" />
           </div>
           <div class="modal-field">
-            <label for="fq-status">Status Request</label>
-            <select id="fq-status" onchange="onQrFilterChange()">
-              <option value="">Semua Status</option>
-              <option value="Submitted">Submitted</option>
-              <option value="Approved">Approved</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-          <div class="modal-field">
             <label for="fq-signal">Kata Sinyal Item</label>
             <select id="fq-signal" onchange="onQrFilterChange()">
               <option value="">Semua Kata Sinyal</option>
@@ -1004,7 +994,7 @@
         <div class="card req-print-card" style="background:#f8fcff; margin-bottom:12px;">
           <div class="inline req-header no-print" style="justify-content:space-between;">
             <div>
-              <strong>${escapeHtml(rq.request_code)}</strong> <span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">${escapeHtml(rq.status || "Submitted")}</span><br/>
+              <strong>${escapeHtml(rq.request_code)}</strong><br/>
               <span class="muted">Pemohon: ${escapeHtml(rq.requester_name)} (${escapeHtml(rq.requester_nik)}) | Org: ${escapeHtml(orgText)} | Area: ${escapeHtml(facText)}</span><br/>
               <span class="muted">Catatan: ${escapeHtml(rq.catatan || "-")}</span>
             </div>
@@ -1023,7 +1013,6 @@
     function getFilteredRequests() {
       const scoped = filterRequestsByUserScope(REQUESTS);
       const q = String((document.getElementById("fq-q") && document.getElementById("fq-q").value) || "").trim().toLowerCase();
-      const statusVal = String((document.getElementById("fq-status") && document.getElementById("fq-status").value) || "").trim().toLowerCase();
       const signalVal = String((document.getElementById("fq-signal") && document.getElementById("fq-signal").value) || "").trim().toLowerCase();
       const itemVal = String((document.getElementById("fq-item") && document.getElementById("fq-item").value) || "").trim();
       const reqByVal = String((document.getElementById("fq-requester") && document.getElementById("fq-requester").value) || "").trim().toLowerCase();
@@ -1035,7 +1024,6 @@
       const locId = String((document.getElementById("fq-lokasi") && document.getElementById("fq-lokasi").value) || "").trim();
 
       return scoped.filter((rq) => {
-        if (statusVal && String(rq.status || "").trim().toLowerCase() !== statusVal) return false;
         if (divId && String(rq.divisi_id || "").trim() !== divId) return false;
         if (depId && String(rq.departemen_id || "").trim() !== depId) return false;
         if (pltId && String(rq.plant_id || "").trim() !== pltId) return false;
