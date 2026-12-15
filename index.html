@@ -741,7 +741,22 @@
       return JSON.parse(stripJsonFence_(rawText));
     }
 
+    async function listAvailableGeminiModels_(apiKey) {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
+        throw new Error(msg);
+      }
+      const models = Array.isArray(data.models) ? data.models : [];
+      return models
+        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+        .map((m) => String(m.name || "").replace(/^models\//, ""))
+        .filter(Boolean);
+    }
+
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
+      const cleanKey = String(apiKey || "").trim();
       const prompt = [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
@@ -753,20 +768,48 @@
         pdfText.slice(0, 24000)
       ].join("\n");
 
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const candidateModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
       let parsed = null;
       let lastErr = null;
+      let usedModel = "";
 
-      for (const m of models) {
+      for (const m of candidateModels) {
         try {
-          parsed = await callGeminiModel_(m, prompt, apiKey);
+          parsed = await callGeminiModel_(m, prompt, cleanKey);
+          usedModel = m;
           break;
         } catch (err) {
           lastErr = err;
-          if (err && err.status === 404) {
+          if (err && (err.status === 404 || err.status === 429)) {
             continue;
           }
           throw err;
+        }
+      }
+
+      if (!parsed) {
+        try {
+          const discovered = await listAvailableGeminiModels_(cleanKey);
+          const flashFirst = [
+            ...discovered.filter((name) => /flash/i.test(name)),
+            ...discovered.filter((name) => !/flash/i.test(name))
+          ];
+          for (const m of flashFirst) {
+            if (candidateModels.includes(m)) continue;
+            try {
+              parsed = await callGeminiModel_(m, prompt, cleanKey);
+              usedModel = m;
+              break;
+            } catch (err) {
+              lastErr = err;
+              if (err && (err.status === 404 || err.status === 429)) {
+                continue;
+              }
+              throw err;
+            }
+          }
+        } catch (listErr) {
+          lastErr = listErr || lastErr;
         }
       }
 
@@ -776,7 +819,9 @@
 
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
-      return translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
+      const out = translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
+      out._geminiModel = usedModel || "gemini";
+      return out;
     }
 
     async function parsePdfFileToTemplate_(file, apiKey) {
@@ -824,10 +869,10 @@
       if (apiKey) {
         try {
           const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey);
-          return { parsed: gemRes, detectedSections, sourceMode: "Terjemahan Gemini AI (16 Seksi)" };
+          return { parsed: gemRes, detectedSections, sourceMode: `Terjemahan Gemini AI (${gemRes._geminiModel || "16 Seksi"})` };
         } catch (err) {
           const errMsg = (err && err.message) || "Error tidak diketahui";
-          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia.");
+          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia. Cek API Key / kuota / jaringan.");
         }
       }
       return {
