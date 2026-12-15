@@ -181,21 +181,22 @@
         <strong>Upload &amp; Terjemahkan PDF SDS ke Bahasa Indonesia (Lengkap 16 Seksi Template Internal)</strong>
         <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
-          <button type="submit" id="btn-upload-pdf" class="btn btn-green">Preview &amp; Terjemahkan PDF (16 Seksi)</button>
+          <button type="submit" id="btn-upload-pdf" class="btn btn-green">Preview &amp; Ekstrak PDF ke Struktur Excel (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
-          Mengekstrak teks PDF di browser, menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 sesuai template SDS, lalu menampilkan preview agar bisa diedit sebelum disimpan.
+          Mengekstrak teks PDF ke struktur baris/16 seksi seperti Excel, menerjemahkan ke Bahasa Indonesia, mendukung export Excel (.xlsx), dan menyimpan dokumen PDF serta data ke database.
         </div>
 
         <!-- PANEL PREVIEW & EDIT HASIL TERJEMAHAN PDF -->
         <div id="pdf-preview-panel" style="display:none; margin-top:14px;">
           <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
             <div>
-              <strong>Preview &amp; Edit Hasil Terjemahan PDF (<span id="pdf-preview-count">0</span> file — Seksi 1 s/d 16)</strong>
-              <div class="muted">Setiap field menampilkan asal seksi PDF/Template. Periksa atau ubah nilai field &amp; Simbol GHS sebelum menyimpan ke database &amp; Google Drive.</div>
+              <strong>Preview &amp; Edit Hasil Ekstrak PDF (<span id="pdf-preview-count">0</span> file — Struktur 16 Seksi)</strong>
+              <div class="muted">Data PDF dipetakan ke format baris 16 seksi &amp; Simbol GHS seperti Excel. Anda dapat mengunduh Excel (.xlsx), mengedit field, lalu menyimpan ke database &amp; PDF.</div>
             </div>
             <div class="inline">
-              <button type="button" id="btn-save-all-pdf" class="btn btn-green" onclick="saveAllPdfPreviews()">Simpan Semua ke Database</button>
+              <button type="button" id="btn-export-pdf-excel" class="btn" onclick="exportAllPdfDraftsToExcel()">Unduh Excel (.xlsx)</button>
+              <button type="button" id="btn-save-all-pdf" class="btn btn-green" onclick="saveAllPdfPreviews()">Simpan Semua (Data &amp; PDF)</button>
               <button type="button" class="btn btn-gray" onclick="clearPdfPreviews()">Batal / Tutup</button>
             </div>
           </div>
@@ -1202,6 +1203,44 @@
       };
     }
 
+    function buildExcelRowsFromDrafts_(draftsList) {
+      return (draftsList || []).map((d) => {
+        const p = (d && d.parsed) || {};
+        return buildSdsRowTemplate_(p, (d && d.filename) || "Bahan SDS");
+      });
+    }
+
+    function downloadRowsAsExcel_(rows, fileBaseName = "SDS_PDF_Extracted") {
+      if (typeof XLSX === "undefined") {
+        showFlash("Library XLSX belum termuat.");
+        return;
+      }
+      const cleanRows = (rows || []).map((r) => buildSdsRowTemplate_(r, r.nama_bahan || "Bahan SDS"));
+      if (!cleanRows.length) {
+        showFlash("Tidak ada baris data SDS untuk diunduh ke Excel.");
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(cleanRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "SDS_16_Seksi");
+      const safeName = String(fileBaseName || "SDS_PDF_Extracted").replace(/[^A-Za-z0-9_-]+/g, "_") + ".xlsx";
+      XLSX.writeFile(wb, safeName);
+      showFlash(`File Excel "${safeName}" berhasil dibuat (${cleanRows.length} baris — 16 Seksi & Simbol GHS).`);
+    }
+
+    function exportSinglePdfDraftToExcel(idx) {
+      const d = collectDraftFields_(idx);
+      if (!d) return;
+      const base = String(d.filename || "SDS_PDF").replace(/\.pdf$/i, "");
+      downloadRowsAsExcel_([d.parsed], `${base}_16Seksi`);
+    }
+
+    function exportAllPdfDraftsToExcel() {
+      const collected = PDF_DRAFTS.map((_, i) => collectDraftFields_(i)).filter(Boolean);
+      const rows = buildExcelRowsFromDrafts_(collected);
+      downloadRowsAsExcel_(rows, "SDS_Hasil_PDF_16Seksi");
+    }
+
     function collectDraftFields_(idx) {
       const d = PDF_DRAFTS[idx];
       if (!d) return null;
@@ -1243,6 +1282,7 @@
         seksi_16_lainnya: getVal("seksi_16_lainnya"),
         sections_map: d.parsed.sections_map || Object.assign({}, DEFAULT_FIELD_SECTIONS)
       };
+      d.rows = [buildSdsRowTemplate_(d.parsed, d.filename)];
       return d;
     }
 
@@ -1311,8 +1351,8 @@
         const p = draft.parsed || {};
         const secMap = Object.assign({}, DEFAULT_FIELD_SECTIONS, p.sections_map || {});
         const secSummary = (draft.detectedSections && draft.detectedSections.length)
-          ? `Seksi terdeteksi di PDF: ${draft.detectedSections.join(", ")}`
-          : "Mengacu pada pemetaan lengkap Seksi 1 s/d Seksi 16 Template SDS";
+          ? `Seksi terdeteksi di PDF: ${draft.detectedSections.join(", ")} · Siap format baris Excel (16 Seksi)`
+          : "Mengacu pada pemetaan lengkap Seksi 1 s/d Seksi 16 (format baris Excel & PDF)";
 
         return `
           <div class="preview-box" id="pdf-draft-card-${idx}">
@@ -1323,7 +1363,8 @@
                 <div class="muted">${safeEscape(secSummary)}</div>
               </div>
               <div class="inline">
-                <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan ke Database</button>
+                <button type="button" class="btn btn-gray" onclick="exportSinglePdfDraftToExcel(${idx})">Export .xlsx</button>
+                <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan (Data &amp; PDF)</button>
                 <button type="button" class="btn btn-gray" onclick="removePdfDraft(${idx})">Buang</button>
               </div>
             </div>
@@ -1351,12 +1392,16 @@
       }
       if (!draftsToSave.length) return false;
 
-      const payloadFiles = draftsToSave.map((d) => ({
-        filename: d.filename,
-        mime: d.mime,
-        base64: d.base64,
-        parsed: d.parsed
-      }));
+      const payloadFiles = draftsToSave.map((d) => {
+        const cleanRow = buildSdsRowTemplate_(d.parsed, d.filename);
+        return {
+          filename: d.filename,
+          mime: d.mime || "application/pdf",
+          base64: d.base64,
+          rows: [cleanRow],
+          parsed: d.parsed
+        };
+      });
 
       const res = await callApi("upload_pdf", {
         files: payloadFiles
@@ -1824,23 +1869,25 @@
 
       try {
         if (btn) btn.disabled = true;
-        showFlash("Mengekstrak dan menerjemahkan PDF SDS (Seksi 1 s/d 16) ke Bahasa Indonesia untuk preview...");
+        showFlash("Mengekstrak & memetakan PDF SDS ke struktur baris Excel (Seksi 1 s/d 16) untuk preview...");
 
         const drafts = await Promise.all(inputFiles.map(async (f) => {
           const info = await parsePdfFileToTemplate_(f, apiKey, selectedModel);
+          const cleanRow = buildSdsRowTemplate_(info.parsed, f.name);
           return {
             filename: f.name,
             mime: f.type || "application/pdf",
             base64: await fileToBase64(f),
             sourceMode: info.sourceMode,
             parsed: info.parsed,
+            rows: [cleanRow],
             detectedSections: info.detectedSections
           };
         }));
 
         PDF_DRAFTS = drafts;
         renderPdfPreviewPanel();
-        showFlash(`Preview siap (${drafts.length} file — Seksi 1 s/d 16). Silakan edit field & Simbol GHS bila perlu lalu klik "Simpan ke Database".`);
+        showFlash(`Preview PDF siap (${drafts.length} file — format 16 Seksi seperti Excel). Bisa diunduh ke .xlsx, diedit, lalu disimpan (Data & PDF).`);
       } catch (err) {
         showFlash("Gagal memproses PDF: " + ((err && err.message) || "Unknown error"));
       } finally {
