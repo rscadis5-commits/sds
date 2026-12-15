@@ -83,32 +83,63 @@
     }
     .ghs-picker-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
       gap: 8px;
       margin-top: 8px;
     }
     .ghs-check-item {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       font-size: 12px;
       background: #f8fcff;
       border: 1px solid #e0f2fe;
       border-radius: 6px;
-      padding: 5px 8px;
+      padding: 6px 8px;
       cursor: pointer;
     }
     .ghs-check-item input[type="checkbox"] { margin: 0; cursor: pointer; }
-    .ghs-pill {
-      display: inline-block;
-      background: #e0f2fe;
-      color: #0369a1;
-      border: 1px solid #bae6fd;
-      border-radius: 999px;
-      padding: 1px 7px;
+    .ghs-table-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .ghs-mini-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #fed7aa;
+      border-radius: 7px;
+      padding: 3px 7px;
+      box-shadow: 0 1px 3px rgba(154, 52, 18, 0.06);
+    }
+    .ghs-symbol-svg {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      display: block;
+    }
+    .ghs-picker-box .ghs-symbol-svg {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+    }
+    .ghs-mini-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .ghs-mini-code {
+      font-size: 10px;
+      font-weight: 800;
+      color: #b91c1c;
+    }
+    .ghs-mini-name {
       font-size: 11px;
       font-weight: 600;
-      margin: 1px 2px 1px 0;
+      color: #7c2d12;
     }
     @media print {
       .topbar, .no-print { display: none !important; }
@@ -284,6 +315,79 @@
 
     let GHS_MASTER = DEFAULT_GHS_MASTER.slice();
 
+    function renderGhsPictogramSvg_(code) {
+      const c = String(code || "").trim().toUpperCase();
+      let innerArt = "";
+
+      if (c === "GHS01") {
+        innerArt = `
+          <circle cx="32" cy="34" r="5" fill="#111827"/>
+          <path d="M32 14 L35 25 L45 18 L39 28 L50 32 L39 36 L45 46 L35 39 L32 50 L29 39 L19 46 L25 36 L14 32 L25 28 L19 18 L29 25 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS02") {
+        innerArt = `
+          <path d="M32 15 C36 22 42 25 42 34 C42 40.5 37.5 45 32 45 C26.5 45 22 40.5 22 34 C22 28 26 24 27 19 C29 22 30.5 23 32 15 Z" fill="#111827"/>
+          <path d="M32 27 C34.5 31 36.5 33 36.5 37 C36.5 40 34.5 42 32 42 C29.5 42 28 40 28 37 C28 34.5 30.5 32.5 32 27 Z" fill="#ffffff"/>
+        `;
+      } else if (c === "GHS03") {
+        innerArt = `
+          <circle cx="32" cy="40" r="7" fill="none" stroke="#111827" stroke-width="2.5"/>
+          <path d="M32 14 C35 19 39 22 39 27.5 C39 31 36 33.5 32 33.5 C28 33.5 25 31 25 27.5 C25 23 28.5 20 29.5 16.5 C31 18.5 31.5 19 32 14 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS04") {
+        innerArt = `
+          <rect x="26" y="21" width="12" height="24" rx="5" fill="#111827"/>
+          <rect x="30" y="15" width="4" height="6" fill="#111827"/>
+          <line x1="27" y1="15" x2="37" y2="15" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+      } else if (c === "GHS05") {
+        innerArt = `
+          <path d="M18 19 L26 26 M23 17 L27 21" stroke="#111827" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M46 19 L38 26 M41 17 L37 21" stroke="#111827" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M17 44 L27 44 L29 47 L35 47 L37 44 L47 44" fill="none" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="32" cy="33" r="2.2" fill="#111827"/>
+        `;
+      } else if (c === "GHS06") {
+        innerArt = `
+          <circle cx="32" cy="25" r="7.5" fill="#111827"/>
+          <circle cx="29.3" cy="24.5" r="1.7" fill="#ffffff"/>
+          <circle cx="34.7" cy="24.5" r="1.7" fill="#ffffff"/>
+          <rect x="29.5" y="31" width="5" height="4" rx="1" fill="#111827"/>
+          <line x1="22" y1="37" x2="42" y2="47" stroke="#111827" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="42" y1="37" x2="22" y2="47" stroke="#111827" stroke-width="2.6" stroke-linecap="round"/>
+        `;
+      } else if (c === "GHS07") {
+        innerArt = `
+          <rect x="29.2" y="17" width="5.6" height="18" rx="2.5" fill="#111827"/>
+          <circle cx="32" cy="41.5" r="3.2" fill="#111827"/>
+        `;
+      } else if (c === "GHS08") {
+        innerArt = `
+          <circle cx="30" cy="21" r="4.5" fill="#111827"/>
+          <path d="M21 44 C21 34 25 28 31 28 C36 28 39 33 39 44" fill="#111827"/>
+          <path d="M39 23 L40.5 27 L44.5 27 L41.2 29.5 L42.5 33.5 L39 31 L35.5 33.5 L36.8 29.5 L33.5 27 L37.5 27 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS09") {
+        innerArt = `
+          <line x1="25" y1="18" x2="25" y2="33" stroke="#111827" stroke-width="2.3" stroke-linecap="round"/>
+          <line x1="25" y1="22" x2="20" y2="19" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+          <line x1="25" y1="25" x2="30" y2="22" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+          <path d="M18 40 C22 36 27 36 31 40 C27 44 22 44 18 40 Z" fill="#111827"/>
+          <path d="M34 38 C37 35 41 35 44 38 C41 41 37 41 34 38 Z" fill="#111827"/>
+        `;
+      } else {
+        innerArt = `<text x="32" y="37" text-anchor="middle" font-size="14" font-weight="800" fill="#111827">!</text>`;
+      }
+
+      return `
+        <svg class="ghs-symbol-svg" viewBox="0 0 64 64" role="img" aria-label="${safeEscape(c)}">
+          <polygon points="32,3 61,32 32,61 3,32" fill="#dc2626"/>
+          <polygon points="32,8 56,32 32,56 8,32" fill="#ffffff"/>
+          ${innerArt}
+        </svg>
+      `;
+    }
+
     function syncGhsMaster_(mastersObj) {
       const list = mastersObj && Array.isArray(mastersObj.ghs_symbols) && mastersObj.ghs_symbols.length
         ? mastersObj.ghs_symbols
@@ -333,17 +437,31 @@
       return matched;
     }
 
-    function formatGhsBadgesHtml_(simbolGhsStr) {
-      const codes = String(simbolGhsStr || "")
-        .split(/[;,|]+/)
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean);
+    function formatGhsBadgesHtml_(rec) {
+      const obj = typeof rec === "object" && rec !== null ? rec : { simbol_ghs: rec };
+      const ctx = [
+        obj.dispimg_ids, obj.kata_sinyal, obj.pernyataan_bahaya,
+        obj.seksi_3_komposisi, obj.seksi_12_ekologi, obj.seksi_16_lainnya
+      ].filter(Boolean).join(" ");
+      const codes = detectGhsCodesFromText_(obj.simbol_ghs || "", ctx);
       if (!codes.length) return `<span class="muted">-</span>`;
-      const nameByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m.nama_simbol]));
-      return codes.map((c) => {
-        const label = nameByCode[c] ? `${c} · ${nameByCode[c]}` : c;
-        return `<span class="ghs-pill">${safeEscape(label)}</span>`;
-      }).join("");
+      const mapByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m]));
+      return `
+        <div class="ghs-table-list">
+          ${codes.map((c) => {
+            const meta = mapByCode[c] || { kode_ghs: c, nama_simbol: "" };
+            return `
+              <div class="ghs-mini-card" title="${safeEscape(meta.dispimg_id || c)}">
+                ${renderGhsPictogramSvg_(meta.kode_ghs)}
+                <div class="ghs-mini-meta">
+                  <span class="ghs-mini-code">${safeEscape(meta.kode_ghs)}</span>
+                  <span class="ghs-mini-name">${safeEscape(meta.nama_simbol || meta.kode_ghs)}</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
     }
 
     function renderGhsChecklistHtml_(prefix, idx, selectedCodes) {
@@ -358,6 +476,7 @@
               return `
                 <label class="ghs-check-item">
                   <input type="checkbox" class="${prefix}-ghs-cb-${idx}" value="${safeEscape(m.kode_ghs)}"${checkedAttr} />
+                  ${renderGhsPictogramSvg_(m.kode_ghs)}
                   <span><strong>${safeEscape(m.kode_ghs)}</strong> — ${safeEscape(m.nama_simbol)}</span>
                 </label>
               `;
@@ -532,7 +651,7 @@
             <td>${safeEscape(r.kode_produk || "-")}</td>
             <td>${safeEscape(r.supplier || "-")}</td>
             <td>${safeEscape(r.kata_sinyal || "-")}</td>
-            <td>${formatGhsBadgesHtml_(r.simbol_ghs || "")}</td>
+            <td>${formatGhsBadgesHtml_(r)}</td>
             <td>${docLink}</td>
             <td class="no-print">${delBtn}</td>
           </tr>`;
