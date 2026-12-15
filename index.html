@@ -763,12 +763,34 @@
           showFlash("API Key terhubung, tetapi tidak ada model generateContent yang tersedia.");
           return;
         }
-        const preferred = models.find((m) => /gemini-2\.5-flash/i.test(m))
-          || models.find((m) => /flash/i.test(m))
-          || models[0];
+        const ordered = [
+          ...models.filter((m) => /^gemini-2\.5-flash$/i.test(m)),
+          ...models.filter((m) => /^gemini-2\.0-flash$/i.test(m)),
+          ...models.filter((m) => /flash/i.test(m) && !/^gemini-(2\.5|2\.0)-flash$/i.test(m)),
+          ...models.filter((m) => !/flash/i.test(m))
+        ];
 
-        await callGeminiModel_(preferred, 'Balas dengan JSON {"status":"ok"}', apiKey);
-        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${preferred} (total ${models.length} model tersedia).`);
+        let activeModel = "";
+        let lastCheckErr = null;
+        for (const m of ordered) {
+          try {
+            await callGeminiModel_(m, 'Balas dengan JSON {"status":"ok"}', apiKey);
+            activeModel = m;
+            break;
+          } catch (err) {
+            lastCheckErr = err;
+            if (err && (err.status === 400 || err.status === 404 || err.status === 429)) {
+              continue;
+            }
+            throw err;
+          }
+        }
+
+        if (!activeModel) {
+          throw lastCheckErr || new Error("Tidak ada model teks Gemini yang merespons sukses.");
+        }
+
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia).`);
       } catch (err) {
         const msg = (err && err.message) || "Error tidak diketahui";
         showFlash(`Check API GAGAL: ${msg}`);
@@ -778,6 +800,13 @@
           btn.textContent = "Check API";
         }
       }
+    }
+
+    function isTextGeminiModel_(name) {
+      const low = String(name || "").toLowerCase();
+      if (!low) return false;
+      const nonTextRx = /(?:^|[-_])(tts|audio|live|native-audio|imagen|veo|embedding|aqa|lyria)(?:[-_]|$)/i;
+      return !nonTextRx.test(low);
     }
 
     async function listAvailableGeminiModels_(apiKey) {
@@ -791,7 +820,7 @@
       return models
         .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
         .map((m) => String(m.name || "").replace(/^models\//, ""))
-        .filter(Boolean);
+        .filter((name) => isTextGeminiModel_(name));
     }
 
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
