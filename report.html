@@ -455,7 +455,6 @@
       return elapsed;
     }
 
-    // pct: angka 0-100 = progres pasti, null = progres berjalan (indeterminate)
     function showProgress(msg, pct = null, title = "Sedang memproses...") {
       const e = pgEls_();
       if (!e.overlay) return;
@@ -482,7 +481,6 @@
 
     function showFlash(msg) {
       const text = String(msg == null ? "" : msg);
-      // Pesan yang berakhiran "..." dianggap proses berjalan -> popup progres
       if (/\.\.\.\s*$/.test(text)) {
         showProgress(text, null);
         return;
@@ -507,7 +505,6 @@
       const closeBtn = document.getElementById("pg-close");
       if (closeBtn) closeBtn.focus();
 
-      // Auto tutup hanya untuk pesan sukses; pesan error tetap tampil sampai ditutup manual
       pgClearTimer_();
       if (!isErr) {
         let left = PG_AUTO_CLOSE_SEC;
@@ -532,7 +529,6 @@
       if (ev.key === "Escape" && !pgBusy) hideFlash();
     });
 
-    // Jalankan aksi singkat dengan popup progres (beri waktu browser menggambar popup dulu)
     async function withBusy_(title, msg, fn) {
       showProgress(msg, null, title);
       await new Promise((r) => setTimeout(r, 60));
@@ -545,34 +541,190 @@
       if (pgBusy) hideFlash();
     }
 
-    function bindOrgCascade(dEl, depEl, masters, prefix = "Semua ") {
-      const allDeps = (masters.departemen || []).map((dep) => ({
-        id: dep.id,
-        label: dep.nama_departemen,
-        parent_id: dep.divisi_id
-      }));
+    // ===== NORMALISASI & CASCADE MASTER (ORG & FASILITAS/LOKASI) =====
+    function normalizeMasters_(raw) {
+      const m = raw || {};
+      const pickArr = (...keys) => {
+        for (const k of keys) {
+          if (Array.isArray(m[k])) return m[k];
+        }
+        return [];
+      };
+      const mapItem = (it, labelKeys, parentKeys) => {
+        if (!it || typeof it !== "object") return null;
+        const id = String(it.id ?? it.kode ?? it.code ?? it.value ?? "").trim();
+        if (!id) return null;
+        let label = "";
+        for (const lk of labelKeys) {
+          if (it[lk] != null && String(it[lk]).trim() !== "") {
+            label = String(it[lk]).trim();
+            break;
+          }
+        }
+        if (!label) label = id;
+        let parentId = "";
+        for (const pk of parentKeys) {
+          if (it[pk] != null && String(it[pk]).trim() !== "") {
+            parentId = String(it[pk]).trim();
+            break;
+          }
+        }
+        return { id, label, parent_id: parentId };
+      };
+
+      const divisi = pickArr("divisi", "divisions", "master_divisi")
+        .map((x) => mapItem(x, ["nama_divisi", "nama", "name", "label"], []))
+        .filter(Boolean);
+      const departemen = pickArr("departemen", "departments", "master_departemen")
+        .map((x) => mapItem(x, ["nama_departemen", "nama", "name", "label"], ["divisi_id", "division_id", "parent_id"]))
+        .filter(Boolean);
+      const plant = pickArr("plant", "plants", "master_plant")
+        .map((x) => mapItem(x, ["nama_plant", "nama", "name", "label"], ["divisi_id", "parent_id"]))
+        .filter(Boolean);
+      const gedung = pickArr("gedung", "buildings", "building", "master_gedung")
+        .map((x) => mapItem(x, ["nama_gedung", "nama_building", "nama", "name", "label"], ["plant_id", "building_id", "parent_id"]))
+        .filter(Boolean);
+      const line = pickArr("line", "lines", "master_line")
+        .map((x) => mapItem(x, ["nama_line", "nama", "name", "label"], ["gedung_id", "building_id", "plant_id", "parent_id"]))
+        .filter(Boolean);
+      const lokasi = pickArr("lokasi", "locations", "location", "master_lokasi", "area")
+        .map((x) => mapItem(x, ["nama_lokasi", "nama_location", "nama", "name", "label"], ["line_id", "gedung_id", "building_id", "plant_id", "parent_id"]))
+        .filter(Boolean);
+
+      return { divisi, departemen, plant, gedung, line, lokasi };
+    }
+
+    function populateCascade_(parentEl, targetEl, placeholder, items, allowUnfilteredWhenNoParent = true) {
+      if (!targetEl) return;
+      const prevVal = targetEl.value;
+      const parentVal = parentEl ? String(parentEl.value || "").trim() : "";
+      const list = Array.isArray(items) ? items : [];
+
+      const filtered = parentVal
+        ? list.filter((it) => !it.parent_id || String(it.parent_id) === parentVal)
+        : (allowUnfilteredWhenNoParent ? list : []);
+
+      targetEl.innerHTML =
+        `<option value="">${escapeHtml(placeholder)}</option>` +
+        filtered
+          .map((it) => `<option value="${escapeHtml(it.id)}">${escapeHtml(it.label)}</option>`)
+          .join("");
+
+      if (prevVal && filtered.some((it) => String(it.id) === String(prevVal))) {
+        targetEl.value = prevVal;
+      } else {
+        targetEl.value = "";
+      }
+    }
+
+    function bindOrgCascade_(dEl, depEl, masters, prefix = "Semua ") {
+      if (!dEl || !depEl) return;
       dEl.innerHTML =
         `<option value="">${prefix}Divisi</option>` +
         (masters.divisi || [])
-          .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.nama_divisi)}</option>`)
+          .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.label)}</option>`)
           .join("");
-      dEl.onchange = () => populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-      populateCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
+      dEl.onchange = () => {
+        populateCascade_(dEl, depEl, `${prefix}Departemen`, masters.departemen || [], true);
+      };
+      populateCascade_(dEl, depEl, `${prefix}Departemen`, masters.departemen || [], true);
     }
 
-    function setupReportCascades(masters) {
-      bindOrgCascade(
+    function bindFacilityCascade_(pltEl, gdgEl, lnEl, lokEl, masters, prefix = "Semua ") {
+      if (!pltEl) return;
+      pltEl.innerHTML =
+        `<option value="">${prefix}Plant</option>` +
+        (masters.plant || [])
+          .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+          .join("");
+
+      const syncGedung = () => {
+        populateCascade_(pltEl, gdgEl, `${prefix}Gedung`, masters.gedung || [], true);
+        syncLine();
+      };
+      const syncLine = () => {
+        const activeParent = (gdgEl && gdgEl.value) ? gdgEl : pltEl;
+        const pool = (gdgEl && gdgEl.value)
+          ? (masters.line || [])
+          : (masters.line || []).map((x) => ({ ...x, parent_id: x.parent_id }));
+        const hasDirectPlant = !(gdgEl && gdgEl.value) && pltEl.value && (masters.line || []).some((x) => String(x.parent_id) === String(pltEl.value));
+        if (hasDirectPlant) {
+          populateCascade_(pltEl, lnEl, `${prefix}Line`, masters.line || [], true);
+        } else {
+          populateCascade_(activeParent, lnEl, `${prefix}Line`, pool, true);
+        }
+        syncLokasi();
+      };
+      const syncLokasi = () => {
+        if (!lokEl) return;
+        const hasLineVal = lnEl && lnEl.value;
+        const hasGdgVal = gdgEl && gdgEl.value;
+        const hasPltVal = pltEl && pltEl.value;
+
+        let filteredLok = masters.lokasi || [];
+        if (hasLineVal) {
+          const byLine = filteredLok.filter((x) => String(x.parent_id) === String(lnEl.value));
+          if (byLine.length) filteredLok = byLine;
+        } else if (hasGdgVal) {
+          const childLineIds = new Set(
+            (masters.line || [])
+              .filter((l) => String(l.parent_id) === String(gdgEl.value))
+              .map((l) => String(l.id))
+          );
+          const byGdg = filteredLok.filter((x) => String(x.parent_id) === String(gdgEl.value) || childLineIds.has(String(x.parent_id)));
+          if (byGdg.length) filteredLok = byGdg;
+        } else if (hasPltVal) {
+          const childGdgIds = new Set(
+            (masters.gedung || [])
+              .filter((g) => String(g.parent_id) === String(pltEl.value))
+              .map((g) => String(g.id))
+          );
+          const childLineIds = new Set(
+            (masters.line || [])
+              .filter((l) => String(l.parent_id) === String(pltEl.value) || childGdgIds.has(String(l.parent_id)))
+              .map((l) => String(l.id))
+          );
+          const byPlt = filteredLok.filter(
+            (x) => String(x.parent_id) === String(pltEl.value) || childGdgIds.has(String(x.parent_id)) || childLineIds.has(String(x.parent_id))
+          );
+          if (byPlt.length) filteredLok = byPlt;
+        }
+
+        const prevLok = lokEl.value;
+        lokEl.innerHTML =
+          `<option value="">${prefix}Lokasi</option>` +
+          filteredLok
+            .map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.label)}</option>`)
+            .join("");
+        if (prevLok && filteredLok.some((l) => String(l.id) === String(prevLok))) {
+          lokEl.value = prevLok;
+        } else {
+          lokEl.value = "";
+        }
+      };
+
+      pltEl.onchange = syncGedung;
+      if (gdgEl) gdgEl.onchange = syncLine;
+      if (lnEl) lnEl.onchange = syncLokasi;
+
+      syncGedung();
+    }
+
+    function setupReportCascades(rawMasters) {
+      const norm = normalizeMasters_(rawMasters);
+      MASTERS = norm;
+      bindOrgCascade_(
         document.getElementById("r-divisi"),
         document.getElementById("r-departemen"),
-        masters,
+        norm,
         "Semua "
       );
-      bindFacilityCascade(
+      bindFacilityCascade_(
         document.getElementById("r-plant"),
         document.getElementById("r-gedung"),
         document.getElementById("r-line"),
         document.getElementById("r-lokasi"),
-        masters,
+        norm,
         "Semua "
       );
       cascadesInitialized = true;
@@ -600,15 +752,15 @@
             divisi_id: r.divisi_id || "",
             departemen_id: r.departemen_id || "",
             plant_id: r.plant_id || "",
-            gedung_id: r.gedung_id || "",
+            gedung_id: r.gedung_id || r.building_id || "",
             line_id: r.line_id || "",
-            lokasi_id: r.lokasi_id || "",
+            lokasi_id: r.lokasi_id || r.location_id || "",
             nama_divisi: r.nama_divisi || "",
             nama_departemen: r.nama_departemen || "",
             nama_plant: r.nama_plant || "",
-            nama_gedung: r.nama_gedung || "",
+            nama_gedung: r.nama_gedung || r.nama_building || "",
             nama_line: r.nama_line || "",
-            nama_lokasi: r.nama_lokasi || "",
+            nama_lokasi: r.nama_lokasi || r.nama_location || "",
             catatan: r.source_pdf || "-",
             tanggal: r.created_at || r.tgl_dibuat || ""
           });
@@ -633,15 +785,15 @@
               divisi_id: rq.divisi_id || (masterRec && masterRec.divisi_id) || "",
               departemen_id: rq.departemen_id || (masterRec && masterRec.departemen_id) || "",
               plant_id: rq.plant_id || (masterRec && masterRec.plant_id) || "",
-              gedung_id: rq.gedung_id || (masterRec && masterRec.gedung_id) || "",
+              gedung_id: rq.gedung_id || rq.building_id || (masterRec && (masterRec.gedung_id || masterRec.building_id)) || "",
               line_id: rq.line_id || (masterRec && masterRec.line_id) || "",
-              lokasi_id: rq.lokasi_id || (masterRec && masterRec.lokasi_id) || "",
+              lokasi_id: rq.lokasi_id || rq.location_id || (masterRec && (masterRec.lokasi_id || masterRec.location_id)) || "",
               nama_divisi: rq.nama_divisi || (masterRec && masterRec.nama_divisi) || "",
               nama_departemen: rq.nama_departemen || (masterRec && masterRec.nama_departemen) || "",
               nama_plant: rq.nama_plant || (masterRec && masterRec.nama_plant) || "",
-              nama_gedung: rq.nama_gedung || (masterRec && masterRec.nama_gedung) || "",
+              nama_gedung: rq.nama_gedung || rq.nama_building || (masterRec && (masterRec.nama_gedung || masterRec.nama_building)) || "",
               nama_line: rq.nama_line || (masterRec && masterRec.nama_line) || "",
-              nama_lokasi: rq.nama_lokasi || (masterRec && masterRec.nama_lokasi) || "",
+              nama_lokasi: rq.nama_lokasi || rq.nama_location || (masterRec && (masterRec.nama_lokasi || masterRec.nama_location)) || "",
               catatan: rq.catatan || "-",
               tanggal: rq.created_at || ""
             });
@@ -869,7 +1021,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // silent = true: tanpa popup
     async function loadReportData(silent = false) {
       if (silent !== true) showProgress("Mengambil data laporan SDS dari database", null, "Memuat Laporan");
       try {
@@ -882,9 +1033,8 @@
 
     async function loadReportCore_() {
       const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
-      if (cached && !cascadesInitialized) {
-        MASTERS = cached;
-        setupReportCascades(MASTERS);
+      if (cached) {
+        setupReportCascades(cached);
       }
 
       const res = await callApi("bootstrap", {}, "GET");
@@ -892,13 +1042,14 @@
         showFlash(res.message || "Gagal memuat data laporan.");
         return false;
       }
-      MASTERS = res.masters || MASTERS;
       if (typeof setCachedMasters === "function" && res.masters) {
         setCachedMasters(res.masters);
       }
       RECORDS = filterByUserOrgScope(res.records || []);
       REQUESTS = filterByUserOrgScope(res.sds_requests || []);
-      if (!cascadesInitialized) {
+      if (res.masters) {
+        setupReportCascades(res.masters);
+      } else if (!cascadesInitialized) {
         setupReportCascades(MASTERS);
       } else {
         applyReportOrgLock();
