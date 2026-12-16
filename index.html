@@ -637,9 +637,12 @@
       }
 
       tbody.innerHTML = pageItems.map((r) => {
-        const docLink = r.file_url
+        let docLink = r.file_url
           ? `<a href="${safeEscape(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
           : `<span class="muted">${safeEscape(r.source_pdf || "-")}</span>`;
+        if (r.original_file_url && r.original_file_url !== r.file_url) {
+          docLink += ` <a href="${safeEscape(r.original_file_url)}" target="_blank" rel="noopener" class="btn btn-gray">PDF Asli</a>`;
+        }
         const delBtn = canDelete
           ? `<button type="button" class="btn btn-red" onclick="deleteRecord(${Number(r.id)})">Hapus</button>`
           : `<span class="muted">-</span>`;
@@ -1368,11 +1371,13 @@
                 <div class="muted">${safeEscape(secSummary)}</div>
               </div>
               <div class="inline">
+                <button type="button" class="btn" id="btn-pv-pdf-${idx}" onclick="previewPdfTemplate(${idx})">Lihat PDF</button>
                 <button type="button" class="btn btn-gray" onclick="exportSinglePdfDraftToExcel(${idx})">Export .xlsx</button>
                 <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan (Data &amp; PDF)</button>
                 <button type="button" class="btn btn-gray" onclick="removePdfDraft(${idx})">Buang</button>
               </div>
             </div>
+            <div id="pv-pdf-view-${idx}" style="display:none;margin:10px 0;"></div>
             ${renderSds16FormFields_("pv", idx, p, secMap)}
           </div>
         `;
@@ -1419,6 +1424,37 @@
         return true;
       }
       return false;
+    }
+
+    async function previewPdfTemplate(idx) {
+      const draft = collectDraftFields_(idx);
+      const view = document.getElementById(`pv-pdf-view-${idx}`);
+      const btn = document.getElementById(`btn-pv-pdf-${idx}`);
+      if (!draft || !view) return;
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = "Membuat PDF..."; }
+        const res = await callApi("preview_pdf", {
+          filename: draft.filename,
+          parsed: buildSdsRowTemplate_(draft.parsed, draft.filename)
+        }, "POST");
+        if (!res || !res.ok) throw new Error((res && res.message) || "Tidak ada respons dari server");
+
+        const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        if (draft.previewUrl) URL.revokeObjectURL(draft.previewUrl);
+        draft.previewUrl = url;
+        view.innerHTML = `
+          <div class="inline" style="justify-content:space-between;margin-bottom:6px;">
+            <span class="muted">Preview PDF (belum disimpan). Setelah mengubah isian, klik "Lihat PDF" lagi.</span>
+            <a href="${url}" target="_blank" class="btn btn-gray">Buka di tab baru</a>
+          </div>
+          <iframe src="${url}" title="Preview PDF" style="width:100%;height:600px;border:1px solid #cbd5e1;"></iframe>`;
+        view.style.display = "block";
+      } catch (err) {
+        showFlash("Preview PDF gagal: " + ((err && err.message) || "Unknown error"));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Lihat PDF"; }
+      }
     }
 
     async function saveSinglePdfDraft(idx) {
