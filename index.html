@@ -168,9 +168,9 @@
           <div class="muted">Digunakan otomatis untuk terjemahan &amp; pemetaan 16 Seksi SDS saat upload PDF maupun import Excel.</div>
         </div>
         <div class="inline">
-          <input type="password" id="gemini-api-key" placeholder="Gemini API Key (opsional)" style="width:220px;" />
+          <input type="password" id="pdf-gemini-key" placeholder="Gemini API Key (opsional)" style="width:220px;" />
           <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
-          <select id="gemini-model" title="Pilih Model Gemini" style="max-width:230px;">
+          <select id="pdf-gemini-model" title="Pilih Model Gemini" style="max-width:230px;">
             <option value="">Auto (Pilih Otomatis)</option>
           </select>
         </div>
@@ -528,36 +528,35 @@
 
     const savedKey = sessionStorage.getItem("sds_gemini_api_key") || "";
     const savedModel = sessionStorage.getItem("sds_gemini_model") || "";
-    const geminiKeyInput = document.getElementById("gemini-api-key");
-    const geminiModelSelect = document.getElementById("gemini-model");
-
-    if (geminiKeyInput && savedKey) geminiKeyInput.value = savedKey;
-    if (geminiKeyInput) {
-      geminiKeyInput.addEventListener("change", () => {
-        sessionStorage.setItem("sds_gemini_api_key", geminiKeyInput.value.trim());
+    const keyInput = document.getElementById("pdf-gemini-key");
+    const modelSelect = document.getElementById("pdf-gemini-model");
+    if (keyInput && savedKey) keyInput.value = savedKey;
+    if (keyInput) {
+      keyInput.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_api_key", keyInput.value.trim());
       });
     }
-
-    if (geminiModelSelect) {
+    if (modelSelect) {
       if (savedModel) {
-        geminiModelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
+        modelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
       }
-      geminiModelSelect.addEventListener("change", () => {
-        sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
+      modelSelect.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_model", modelSelect.value);
       });
     }
 
     function getGeminiConfig_() {
-      const apiKey = String((geminiKeyInput && geminiKeyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "").trim();
-      const selectedModel = String((geminiModelSelect && geminiModelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
+      const apiKey = String((keyInput && keyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "").trim();
+      const selectedModel = String((modelSelect && modelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
       if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
       return { apiKey, selectedModel };
     }
 
     function populateGeminiModelSelect_(models, preferredSelected = "") {
-      if (!geminiModelSelect) return;
+      const sel = document.getElementById("pdf-gemini-model");
+      if (!sel) return;
       const list = Array.isArray(models) ? models : [];
-      const currentVal = preferredSelected || geminiModelSelect.value || sessionStorage.getItem("sds_gemini_model") || "";
+      const currentVal = preferredSelected || sel.value || sessionStorage.getItem("sds_gemini_model") || "";
       const options = ['<option value="">Auto (Pilih Otomatis)</option>'];
       list.forEach((m) => {
         const selectedAttr = m === currentVal ? " selected" : "";
@@ -566,8 +565,8 @@
       if (currentVal && !list.includes(currentVal)) {
         options.push(`<option value="${safeEscape(currentVal)}" selected>${safeEscape(currentVal)}</option>`);
       }
-      geminiModelSelect.innerHTML = options.join("");
-      sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
+      sel.innerHTML = options.join("");
+      sessionStorage.setItem("sds_gemini_model", sel.value);
     }
 
     function getActiveUser() {
@@ -984,7 +983,7 @@
       return s;
     }
 
-    // Fungsi Check API & Model dari index (72)_2.html yang sudah terbukti berhasil
+    // Fungsi Check API & List Model dari index (72).html
     async function callGeminiModel_(modelName, prompt, apiKey) {
       const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const resp = await fetch(url, {
@@ -1006,9 +1005,30 @@
       return JSON.parse(stripJsonFence_(rawText));
     }
 
+    function isTextGeminiModel_(name) {
+      const low = String(name || "").toLowerCase();
+      if (!low) return false;
+      const nonTextRx = /(?:^|[-_])(tts|audio|live|native-audio|imagen|veo|embedding|aqa|lyria)(?:[-_]|$)/i;
+      return !nonTextRx.test(low);
+    }
+
+    async function listAvailableGeminiModels_(apiKey) {
+      const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`);
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
+        throw new Error(msg);
+      }
+      const models = Array.isArray(data.models) ? data.models : [];
+      return models
+        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+        .map((m) => String(m.name || "").replace(/^models\//, ""))
+        .filter((name) => isTextGeminiModel_(name));
+    }
+
     async function checkGeminiApiKey() {
       const btn = document.getElementById("btn-check-gemini");
-      const keyEl = document.getElementById("gemini-api-key");
+      const keyEl = document.getElementById("pdf-gemini-key");
       const apiKey = String((keyEl && keyEl.value) || "").trim();
       if (!apiKey) {
         showFlash("Isi Gemini API Key terlebih dahulu sebelum klik Check API.");
@@ -1035,7 +1055,7 @@
           ...models.filter((m) => !/flash/i.test(m))
         ];
 
-        const chosenManual = String((geminiModelSelect && geminiModelSelect.value) || "").trim();
+        const chosenManual = String((modelSelect && modelSelect.value) || "").trim();
         const tryOrder = chosenManual
           ? [chosenManual, ...ordered.filter((m) => m !== chosenManual)]
           : ordered;
@@ -1061,7 +1081,7 @@
         }
 
         populateGeminiModelSelect_(models, chosenManual || activeModel);
-        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — berlaku untuk PDF & Excel).`);
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — bisa dipilih di dropdown).`);
       } catch (err) {
         const msg = (err && err.message) || "Error tidak diketahui";
         showFlash(`Check API GAGAL: ${msg}`);
@@ -1071,27 +1091,6 @@
           btn.textContent = "Check API";
         }
       }
-    }
-
-    function isTextGeminiModel_(name) {
-      const low = String(name || "").toLowerCase();
-      if (!low) return false;
-      const nonTextRx = /(?:^|[-_])(tts|audio|live|native-audio|imagen|veo|embedding|aqa|lyria)(?:[-_]|$)/i;
-      return !nonTextRx.test(low);
-    }
-
-    async function listAvailableGeminiModels_(apiKey) {
-      const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`);
-      const data = await resp.json();
-      if (!resp.ok || data.error) {
-        const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
-        throw new Error(msg);
-      }
-      const models = Array.isArray(data.models) ? data.models : [];
-      return models
-        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-        .map((m) => String(m.name || "").replace(/^models\//, ""))
-        .filter((name) => isTextGeminiModel_(name));
     }
 
     async function runGeminiWithFallback_(prompt, apiKey, preferredModel = "") {
