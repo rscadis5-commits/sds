@@ -1,5 +1,5 @@
 // Ganti URL di bawah ini dengan Web App URL hasil Deploy Google Apps Script Anda
-const API_URL = "https://script.google.com/macros/s/AKfycbzIEV2CFIAe8gbIFd2rTyx1dF3XpeBOuxGfwbN2Yok5qsASaotZZNl_OYVOWYDnVe9q/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzeLjjll07XGWCDErUuTZSQv75dYD2UTO7a6KqVtwf296sVyahWRY_BZNGl5nPnYsNX/exec";
 
 const TOKEN_KEY = "sds_token";
 const USER_KEY = "sds_user";
