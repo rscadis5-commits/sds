@@ -623,6 +623,12 @@
 
     // ===== POPUP PROGRES (pengganti banner teks) =====
     let pgBusy = false;
+    let pgCloseTimer = null;
+    const PG_AUTO_CLOSE_SEC = 4;
+
+    function pgClearTimer_() {
+      if (pgCloseTimer) { clearInterval(pgCloseTimer); pgCloseTimer = null; }
+    }
 
     function pgEls_() {
       return {
@@ -646,6 +652,7 @@
         e.notes.innerHTML = "";
         e.notes.style.display = "none";
       }
+      pgClearTimer_();
       pgBusy = true;
       e.title.textContent = title;
       e.msg.textContent = msg;
@@ -700,10 +707,23 @@
       e.overlay.classList.add("show");
       const closeBtn = document.getElementById("pg-close");
       if (closeBtn) closeBtn.focus();
+
+      // Auto tutup hanya untuk pesan sukses; pesan error tetap tampil sampai ditutup manual
+      pgClearTimer_();
+      if (!isErr) {
+        let left = PG_AUTO_CLOSE_SEC;
+        e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        pgCloseTimer = setInterval(() => {
+          left--;
+          if (left <= 0) { hideFlash(); return; }
+          e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        }, 1000);
+      }
     }
 
     function hideFlash() {
       const e = pgEls_();
+      pgClearTimer_();
       pgBusy = false;
       if (e.overlay) e.overlay.classList.remove("show");
     }
