@@ -550,26 +550,30 @@
         }
         return [];
       };
+      const strVal = (it, ...keys) => {
+        for (const k of keys) {
+          if (it && it[k] != null && String(it[k]).trim() !== "") {
+            return String(it[k]).trim();
+          }
+        }
+        return "";
+      };
       const mapItem = (it, labelKeys, parentKeys) => {
         if (!it || typeof it !== "object") return null;
-        const id = String(it.id ?? it.kode ?? it.code ?? it.value ?? "").trim();
+        const id = strVal(it, "id", "kode", "code", "value");
         if (!id) return null;
-        let label = "";
-        for (const lk of labelKeys) {
-          if (it[lk] != null && String(it[lk]).trim() !== "") {
-            label = String(it[lk]).trim();
-            break;
-          }
-        }
-        if (!label) label = id;
-        let parentId = "";
-        for (const pk of parentKeys) {
-          if (it[pk] != null && String(it[pk]).trim() !== "") {
-            parentId = String(it[pk]).trim();
-            break;
-          }
-        }
-        return { id, label, parent_id: parentId };
+        const label = strVal(it, ...labelKeys) || id;
+        const parentId = strVal(it, ...parentKeys);
+        return {
+          id,
+          label,
+          parent_id: parentId,
+          divisi_id: strVal(it, "divisi_id", "division_id"),
+          departemen_id: strVal(it, "departemen_id", "department_id"),
+          plant_id: strVal(it, "plant_id", "plant"),
+          gedung_id: strVal(it, "gedung_id", "building_id", "gedung", "building"),
+          line_id: strVal(it, "line_id", "line")
+        };
       };
 
       const divisi = pickArr("divisi", "divisions", "master_divisi")
@@ -601,7 +605,10 @@
       const list = Array.isArray(items) ? items : [];
 
       const filtered = parentVal
-        ? list.filter((it) => !it.parent_id || String(it.parent_id) === parentVal)
+        ? list.filter((it) => {
+            const pid = String(it.parent_id || it.divisi_id || it.plant_id || it.gedung_id || "").trim();
+            return !pid || pid === parentVal;
+          })
         : (allowUnfilteredWhenNoParent ? list : []);
 
       targetEl.innerHTML =
@@ -638,59 +645,130 @@
           .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
           .join("");
 
+      const getGedungIdsForPlant = (pltId) => {
+        if (!pltId) return new Set();
+        return new Set(
+          (masters.gedung || [])
+            .filter((g) => {
+              const pId = String(g.plant_id || g.parent_id || "").trim();
+              return pId === pltId;
+            })
+            .map((g) => String(g.id))
+        );
+      };
+
+      const getLineIdsForScope = (pltId, gdgId) => {
+        const gdgSet = getGedungIdsForPlant(pltId);
+        return new Set(
+          (masters.line || [])
+            .filter((l) => {
+              const lGdg = String(l.gedung_id || "").trim();
+              const lPlt = String(l.plant_id || "").trim();
+              const lPid = String(l.parent_id || "").trim();
+              if (gdgId) {
+                return lGdg === gdgId || lPid === gdgId;
+              }
+              if (pltId) {
+                return lPlt === pltId || lPid === pltId || (lGdg && gdgSet.has(lGdg)) || (lPid && gdgSet.has(lPid));
+              }
+              return true;
+            })
+            .map((l) => String(l.id))
+        );
+      };
+
       const syncGedung = () => {
-        populateCascade_(pltEl, gdgEl, `${prefix}Gedung`, masters.gedung || [], true);
+        const pltId = String(pltEl.value || "").trim();
+        const prevGdg = gdgEl ? gdgEl.value : "";
+        if (gdgEl) {
+          const filteredGdg = pltId
+            ? (masters.gedung || []).filter((g) => {
+                const gPlt = String(g.plant_id || g.parent_id || "").trim();
+                return !gPlt || gPlt === pltId;
+              })
+            : (masters.gedung || []);
+
+          gdgEl.innerHTML =
+            `<option value="">${prefix}Gedung</option>` +
+            filteredGdg
+              .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.label)}</option>`)
+              .join("");
+          if (prevGdg && filteredGdg.some((g) => String(g.id) === String(prevGdg))) {
+            gdgEl.value = prevGdg;
+          } else {
+            gdgEl.value = "";
+          }
+        }
         syncLine();
       };
+
       const syncLine = () => {
-        const activeParent = (gdgEl && gdgEl.value) ? gdgEl : pltEl;
-        const pool = (gdgEl && gdgEl.value)
-          ? (masters.line || [])
-          : (masters.line || []).map((x) => ({ ...x, parent_id: x.parent_id }));
-        const hasDirectPlant = !(gdgEl && gdgEl.value) && pltEl.value && (masters.line || []).some((x) => String(x.parent_id) === String(pltEl.value));
-        if (hasDirectPlant) {
-          populateCascade_(pltEl, lnEl, `${prefix}Line`, masters.line || [], true);
-        } else {
-          populateCascade_(activeParent, lnEl, `${prefix}Line`, pool, true);
+        const pltId = String(pltEl.value || "").trim();
+        const gdgId = gdgEl ? String(gdgEl.value || "").trim() : "";
+        const prevLn = lnEl ? lnEl.value : "";
+        if (lnEl) {
+          const validLineIds = getLineIdsForScope(pltId, gdgId);
+          const filteredLn = (pltId || gdgId)
+            ? (masters.line || []).filter((l) => validLineIds.has(String(l.id)))
+            : (masters.line || []);
+
+          lnEl.innerHTML =
+            `<option value="">${prefix}Line</option>` +
+            filteredLn
+              .map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.label)}</option>`)
+              .join("");
+          if (prevLn && filteredLn.some((l) => String(l.id) === String(prevLn))) {
+            lnEl.value = prevLn;
+          } else {
+            lnEl.value = "";
+          }
         }
         syncLokasi();
       };
+
       const syncLokasi = () => {
         if (!lokEl) return;
-        const hasLineVal = lnEl && lnEl.value;
-        const hasGdgVal = gdgEl && gdgEl.value;
-        const hasPltVal = pltEl && pltEl.value;
+        const pltId = String(pltEl.value || "").trim();
+        const gdgId = gdgEl ? String(gdgEl.value || "").trim() : "";
+        const lnId = lnEl ? String(lnEl.value || "").trim() : "";
+        const prevLok = lokEl.value;
 
         let filteredLok = masters.lokasi || [];
-        if (hasLineVal) {
-          const byLine = filteredLok.filter((x) => String(x.parent_id) === String(lnEl.value));
-          if (byLine.length) filteredLok = byLine;
-        } else if (hasGdgVal) {
-          const childLineIds = new Set(
-            (masters.line || [])
-              .filter((l) => String(l.parent_id) === String(gdgEl.value))
-              .map((l) => String(l.id))
-          );
-          const byGdg = filteredLok.filter((x) => String(x.parent_id) === String(gdgEl.value) || childLineIds.has(String(x.parent_id)));
-          if (byGdg.length) filteredLok = byGdg;
-        } else if (hasPltVal) {
-          const childGdgIds = new Set(
-            (masters.gedung || [])
-              .filter((g) => String(g.parent_id) === String(pltEl.value))
-              .map((g) => String(g.id))
-          );
-          const childLineIds = new Set(
-            (masters.line || [])
-              .filter((l) => String(l.parent_id) === String(pltEl.value) || childGdgIds.has(String(l.parent_id)))
-              .map((l) => String(l.id))
-          );
-          const byPlt = filteredLok.filter(
-            (x) => String(x.parent_id) === String(pltEl.value) || childGdgIds.has(String(x.parent_id)) || childLineIds.has(String(x.parent_id))
-          );
-          if (byPlt.length) filteredLok = byPlt;
+        if (lnId || gdgId || pltId) {
+          const gdgSet = getGedungIdsForPlant(pltId);
+          const lineSet = getLineIdsForScope(pltId, gdgId);
+
+          filteredLok = (masters.lokasi || []).filter((x) => {
+            const xLine = String(x.line_id || "").trim();
+            const xGdg = String(x.gedung_id || "").trim();
+            const xPlt = String(x.plant_id || "").trim();
+            const xPid = String(x.parent_id || "").trim();
+
+            if (lnId) {
+              return xLine === lnId || xPid === lnId;
+            }
+            if (gdgId) {
+              return (
+                xGdg === gdgId ||
+                xPid === gdgId ||
+                (xLine && lineSet.has(xLine)) ||
+                (xPid && lineSet.has(xPid))
+              );
+            }
+            if (pltId) {
+              return (
+                xPlt === pltId ||
+                xPid === pltId ||
+                (xGdg && gdgSet.has(xGdg)) ||
+                (xPid && gdgSet.has(xPid)) ||
+                (xLine && lineSet.has(xLine)) ||
+                (xPid && lineSet.has(xPid))
+              );
+            }
+            return true;
+          });
         }
 
-        const prevLok = lokEl.value;
         lokEl.innerHTML =
           `<option value="">${prefix}Lokasi</option>` +
           filteredLok
