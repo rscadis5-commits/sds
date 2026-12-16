@@ -852,7 +852,8 @@
       applyRoleVisibility();
       try {
         if (showBusy) showProgress("Mengambil data SDS dari database", null, "Memuat Data SDS");
-        const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
+        // lite: 1 -> server hanya mengirim kolom yang dipakai tabel (tanpa request & seksi teks panjang)
+        const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), { lite: 1 }, extraParams), "GET");
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
