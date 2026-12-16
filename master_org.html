@@ -28,7 +28,29 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
-    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+    /* ===== POPUP PROGRES (pengganti banner teks) ===== */
+    .pg-overlay { position: fixed; inset: 0; background: rgba(12, 74, 110, 0.45); z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .pg-overlay.show { display: flex; }
+    .pg-modal { background: #ffffff; border: 1px solid #bae6fd; border-radius: 12px; width: min(480px, 100%); max-height: 85vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 50px rgba(3, 105, 161, 0.25); }
+    .pg-head { display: flex; align-items: center; gap: 12px; }
+    .pg-title { font-size: 15px; font-weight: 700; color: #0369a1; }
+    .pg-spinner { width: 22px; height: 22px; flex: 0 0 22px; border: 3px solid #bae6fd; border-top-color: #0284c7; border-radius: 50%; animation: pg-spin 0.8s linear infinite; }
+    .pg-icon { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+    .pg-icon.ok { background: #16a34a; }
+    .pg-icon.err { background: #dc2626; }
+    .pg-msg { margin-top: 12px; font-size: 13px; line-height: 1.5; color: #0c4a6e; word-break: break-word; }
+    .pg-bar { height: 10px; background: #e0f2fe; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+    .pg-fill { height: 100%; width: 0; background: #0284c7; border-radius: 99px; transition: width 0.3s ease, background 0.3s; }
+    .pg-fill.busy { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%); background-size: 20px 20px; animation: pg-stripe 0.8s linear infinite; }
+    .pg-fill.indeterminate { width: 40% !important; animation: pg-slide 1.2s ease-in-out infinite, pg-stripe 0.8s linear infinite; }
+    .pg-fill.ok { background: #16a34a; }
+    .pg-fill.err { background: #dc2626; }
+    .pg-pct { margin-top: 6px; font-size: 11px; font-weight: 700; color: #0284c7; text-align: right; min-height: 14px; }
+    .pg-time { margin-top: 2px; font-size: 11px; color: #0284c7; min-height: 14px; }
+    .pg-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+    @keyframes pg-spin { to { transform: rotate(360deg); } }
+    @keyframes pg-stripe { to { background-position: 20px 0; } }
+    @keyframes pg-slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
     .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #bae6fd; padding-bottom: 10px; }
     .tab-btn { padding: 8px 14px; border: 1px solid #7dd3fc; background: #f8fcff; color: #0369a1; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
     .tab-btn.active { background: #0284c7; color: #ffffff; border-color: #0284c7; }
@@ -41,9 +63,25 @@
 <body>
   <div id="topbar-mount"></div>
 
-  <main class="container">
-    <div id="flash-box" class="flash" style="display:none;"></div>
+  <!-- POPUP PROGRES -->
+  <div id="pg-overlay" class="pg-overlay no-print" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="pg-title">
+    <div class="pg-modal">
+      <div class="pg-head">
+        <div id="pg-spinner" class="pg-spinner"></div>
+        <div id="pg-icon" class="pg-icon"></div>
+        <div id="pg-title" class="pg-title">Memproses...</div>
+      </div>
+      <div id="pg-msg" class="pg-msg"></div>
+      <div class="pg-bar"><div id="pg-fill" class="pg-fill"></div></div>
+      <div id="pg-pct" class="pg-pct"></div>
+      <div id="pg-time" class="pg-time"></div>
+      <div id="pg-actions" class="pg-actions">
+        <button type="button" id="pg-close" class="btn" onclick="hideFlash()">Tutup</button>
+      </div>
+    </div>
+  </div>
 
+  <main class="container">
     <div class="card">
       <div class="tab-bar">
         <button type="button" class="tab-btn active" data-tab="org" onclick="switchMasterTab('org')">Organisasi (Divisi &amp; Departemen)</button>
@@ -151,10 +189,144 @@
 
     let M = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
 
-    function showFlash(msg) {
-      const box = document.getElementById("flash-box");
-      box.textContent = msg;
-      box.style.display = "block";
+    // ===== POPUP PROGRES (pengganti banner teks) =====
+    let pgBusy = false;
+    let pgCloseTimer = null;
+    let pgStartAt = 0;
+    let pgTimeTimer = null;
+    const PG_AUTO_CLOSE_SEC = 4;
+
+    function pgEls_() {
+      return {
+        overlay: document.getElementById("pg-overlay"),
+        spinner: document.getElementById("pg-spinner"),
+        icon: document.getElementById("pg-icon"),
+        title: document.getElementById("pg-title"),
+        msg: document.getElementById("pg-msg"),
+        fill: document.getElementById("pg-fill"),
+        pct: document.getElementById("pg-pct"),
+        time: document.getElementById("pg-time"),
+        actions: document.getElementById("pg-actions")
+      };
+    }
+
+    function pgFmtSec_(ms) {
+      const sec = ms / 1000;
+      if (sec < 60) return sec.toFixed(1).replace(".", ",") + " dtk";
+      const m = Math.floor(sec / 60);
+      const r = Math.floor(sec % 60);
+      return m + " mnt " + String(r).padStart(2, "0") + " dtk";
+    }
+
+    function pgClearTimer_() {
+      if (pgCloseTimer) { clearInterval(pgCloseTimer); pgCloseTimer = null; }
+    }
+
+    function pgStartTimer_() {
+      const el = document.getElementById("pg-time");
+      pgStartAt = Date.now();
+      if (pgTimeTimer) clearInterval(pgTimeTimer);
+      if (el) el.textContent = "Waktu berjalan: 0,0 dtk";
+      pgTimeTimer = setInterval(() => {
+        if (el) el.textContent = "Waktu berjalan: " + pgFmtSec_(Date.now() - pgStartAt);
+      }, 100);
+    }
+
+    function pgStopTimer_() {
+      if (pgTimeTimer) { clearInterval(pgTimeTimer); pgTimeTimer = null; }
+      const elapsed = pgStartAt ? Date.now() - pgStartAt : 0;
+      pgStartAt = 0;
+      return elapsed;
+    }
+
+    // pct: angka 0-100 = progres pasti, null = progres berjalan (indeterminate)
+    function showProgress(msg, pct = null, title = "Sedang memproses...") {
+      const e = pgEls_();
+      if (!e.overlay) return;
+      if (!pgBusy) pgStartTimer_();
+      pgClearTimer_();
+      pgBusy = true;
+      e.title.textContent = title;
+      e.msg.textContent = msg;
+      e.spinner.style.display = "block";
+      e.icon.style.display = "none";
+      e.actions.style.display = "none";
+      e.fill.className = "pg-fill busy";
+      if (pct === null || pct === undefined || isNaN(pct)) {
+        e.fill.classList.add("indeterminate");
+        e.fill.style.width = "";
+        e.pct.textContent = "";
+      } else {
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        e.fill.style.width = p + "%";
+        e.pct.textContent = p + "%";
+      }
+      e.overlay.classList.add("show");
+    }
+
+    function showFlash(msg, forceErr = null) {
+      const text = String(msg == null ? "" : msg);
+      // Pesan yang berakhiran "..." dianggap proses berjalan -> popup progres
+      if (/\.\.\.\s*$/.test(text)) {
+        showProgress(text, null);
+        return;
+      }
+      const e = pgEls_();
+      if (!e.overlay) return;
+      const elapsedMs = pgStopTimer_();
+      if (e.time) e.time.textContent = elapsedMs ? "Total waktu: " + pgFmtSec_(elapsedMs) : "";
+      const isErr = forceErr !== null ? Boolean(forceErr) : /gagal|ditolak|kesalahan|error|tidak ditemukan|diblokir|terlebih dahulu|pilih minimal|tambahkan minimal|pilih item/i.test(text);
+      pgBusy = false;
+      e.title.textContent = isErr ? "Terjadi Kendala" : "Selesai";
+      e.msg.textContent = text;
+      e.spinner.style.display = "none";
+      e.icon.style.display = "flex";
+      e.icon.className = "pg-icon " + (isErr ? "err" : "ok");
+      e.icon.textContent = isErr ? "!" : "\u2713";
+      e.fill.className = "pg-fill " + (isErr ? "err" : "ok");
+      e.fill.style.width = "100%";
+      e.pct.textContent = "";
+      e.actions.style.display = "flex";
+      e.overlay.classList.add("show");
+      const closeBtn = document.getElementById("pg-close");
+      if (closeBtn) closeBtn.focus();
+
+      // Auto tutup hanya untuk pesan sukses; pesan error tetap tampil sampai ditutup manual
+      pgClearTimer_();
+      if (!isErr) {
+        let left = PG_AUTO_CLOSE_SEC;
+        e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        pgCloseTimer = setInterval(() => {
+          left--;
+          if (left <= 0) { hideFlash(); return; }
+          e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        }, 1000);
+      }
+    }
+
+    function hideFlash() {
+      const e = pgEls_();
+      pgClearTimer_();
+      pgStopTimer_();
+      pgBusy = false;
+      if (e.overlay) e.overlay.classList.remove("show");
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !pgBusy) hideFlash();
+    });
+
+    // Jalankan aksi singkat dengan popup progres (beri waktu browser menggambar popup dulu)
+    async function withBusy_(title, msg, fn) {
+      showProgress(msg, null, title);
+      await new Promise((r) => setTimeout(r, 60));
+      try {
+        await fn();
+      } catch (err) {
+        showFlash("Gagal: " + ((err && err.message) || "Unknown error"));
+        return;
+      }
+      if (pgBusy) hideFlash();
     }
 
     function switchMasterTab(tab) {
@@ -305,23 +477,44 @@
         renderAllTables();
       }
 
-      const res = await callApi("master_org", { sub_action: "get" }, "POST");
-      if (res.ok && res.masters) {
-        M = res.masters;
-        if (typeof clearCachedMasters === "function") clearCachedMasters();
-        renderAllTables();
-      } else if (res.message) {
-        showFlash(res.message);
+      showProgress("Mengambil data master organisasi & facility", null, "Memuat Data Master");
+      try {
+        const res = await callApi("master_org", { sub_action: "get" }, "POST");
+        if (res.ok && res.masters) {
+          M = res.masters;
+          if (typeof clearCachedMasters === "function") clearCachedMasters();
+          renderAllTables();
+          hideFlash();
+        } else if (res.message) {
+          showFlash(res.message, true);
+        } else {
+          hideFlash();
+        }
+      } catch (err) {
+        showFlash("Gagal memuat data master: " + ((err && err.message) || "Unknown error"));
       }
     }
 
     async function postMaster(payload) {
-      if (typeof clearCachedMasters === "function") clearCachedMasters();
-      const res = await callApi("master_org", payload, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok && res.masters) {
-        M = res.masters;
-        renderAllTables();
+      const sub = String((payload && payload.sub_action) || "");
+      const title =
+        sub.startsWith("add_") ? "Menambah Data" :
+        sub.startsWith("update_") ? "Memperbarui Data" :
+        sub.startsWith("toggle_") ? "Mengubah Status" :
+        sub.startsWith("delete_") ? "Menghapus Data" : "Memproses Data";
+      showProgress("Menyimpan perubahan master ke database, mohon tunggu", null, title);
+      try {
+        if (typeof clearCachedMasters === "function") clearCachedMasters();
+        const res = await callApi("master_org", payload, "POST");
+        if (res.ok && res.masters) {
+          M = res.masters;
+          renderAllTables();
+        }
+        if (res.message) showFlash(res.message, !res.ok); else hideFlash();
+        return Boolean(res.ok);
+      } catch (err) {
+        showFlash("Gagal memproses data master: " + ((err && err.message) || "Unknown error"));
+        return false;
       }
     }
 
