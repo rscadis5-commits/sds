@@ -66,6 +66,29 @@
       background: #f8fcff;
       color: #0c4a6e;
     }
+    .captcha-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    #captcha-canvas {
+      flex: 1;
+      min-width: 0;
+      height: 48px;
+      border: 1px solid #7dd3fc;
+      border-radius: 6px;
+      background: #e0f2fe;
+    }
+    .btn-refresh {
+      border: 1px solid #7dd3fc;
+      border-radius: 6px;
+      background: #f8fcff;
+      color: #0369a1;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 12px;
+      cursor: pointer;
+    }
     .btn {
       display: inline-block;
       padding: 10px 14px;
@@ -114,6 +137,14 @@
         <label for="password">Password</label>
         <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Masukkan password" required />
       </div>
+      <div class="field">
+        <label for="captcha">Kode captcha</label>
+        <div class="captcha-row">
+          <canvas id="captcha-canvas" width="260" height="48" role="img" aria-label="Gambar kode captcha"></canvas>
+          <button type="button" id="btn-captcha" class="btn-refresh">Ganti kode</button>
+        </div>
+        <input type="text" id="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="Ketik kode pada gambar" required />
+      </div>
       <button type="submit" id="btn-login" class="btn">Login</button>
     </form>
   </div>
@@ -148,6 +179,48 @@
 
       img.onerror = tryNext;
       tryNext();
+    }
+
+    // Tanpa karakter yang mirip (0/O, 1/I/L)
+    const CAPTCHA_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let captchaCode = "";
+
+    function randInt(max) {
+      return crypto.getRandomValues(new Uint32Array(1))[0] % max;
+    }
+
+    function newCaptcha() {
+      captchaCode = Array.from({ length: 5 }, () => CAPTCHA_CHARS[randInt(CAPTCHA_CHARS.length)]).join("");
+      document.getElementById("captcha").value = "";
+
+      const canvas = document.getElementById("captcha-canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Garis dan titik pengganggu
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = `hsl(${190 + randInt(40)}, 70%, ${40 + randInt(30)}%)`;
+        ctx.beginPath();
+        ctx.moveTo(randInt(canvas.width), randInt(canvas.height));
+        ctx.lineTo(randInt(canvas.width), randInt(canvas.height));
+        ctx.stroke();
+      }
+      for (let i = 0; i < 80; i++) {
+        ctx.fillStyle = "#0369a1";
+        ctx.fillRect(randInt(canvas.width), randInt(canvas.height), 2, 2);
+      }
+
+      ctx.font = "bold 28px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0c4a6e";
+      [...captchaCode].forEach((ch, i) => {
+        ctx.save();
+        ctx.translate(35 + i * 47 + randInt(9) - 4, 24 + randInt(9) - 4);
+        ctx.rotate((randInt(51) - 25) * Math.PI / 180);
+        ctx.fillText(ch, 0, 0);
+        ctx.restore();
+      });
     }
 
     function saveLoginSession(token, user) {
@@ -204,12 +277,21 @@
       const nik = document.getElementById("nik").value.trim();
       const password = document.getElementById("password").value;
 
+      const captchaInput = document.getElementById("captcha").value.trim().toUpperCase();
+      if (captchaInput !== captchaCode) {
+        showErr("Kode captcha salah. Ketik kode yang baru.");
+        newCaptcha();
+        document.getElementById("captcha").focus();
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = "Memproses...";
       try {
         const res = await postLoginApi(nik, password);
         if (!res || !res.ok) {
           showErr((res && res.message) || "Login gagal.");
+          newCaptcha();
           return;
         }
         saveLoginSession(res.token, res.user);
@@ -218,13 +300,16 @@
         window.location.href = isAdmin ? "./index.html" : "./generate_qr.html";
       } catch (err) {
         showErr("Terjadi kesalahan saat login: " + (err && err.message ? err.message : String(err)));
+        newCaptcha();
       } finally {
         btn.disabled = false;
         btn.textContent = "Login";
       }
     });
 
+    document.getElementById("btn-captcha").addEventListener("click", newCaptcha);
     initLoginLogo();
+    newCaptcha();
   </script>
 </body>
 </html>
