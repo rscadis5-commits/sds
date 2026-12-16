@@ -30,6 +30,18 @@
     .nav-links a.active, .nav-links a:hover { background: #0284c7; color: #ffffff; }
     .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
     .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    .gemini-bar {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 7px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
     .btn { display: inline-block; padding: 6px 11px; border-radius: 6px; border: 0; background: #0284c7; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #0369a1; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -62,6 +74,73 @@
     .field-group label { display: block; font-size: 11px; font-weight: 700; color: #0369a1; margin-bottom: 3px; }
     .sec-tag { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 700; margin-left: 4px; }
     .field-group input, .field-group select { width: 100%; box-sizing: border-box; }
+    .ghs-picker-box {
+      margin-top: 10px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .ghs-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .ghs-check-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      background: #f8fcff;
+      border: 1px solid #e0f2fe;
+      border-radius: 6px;
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+    .ghs-check-item input[type="checkbox"] { margin: 0; cursor: pointer; }
+    .ghs-table-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .ghs-mini-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #fed7aa;
+      border-radius: 7px;
+      padding: 3px 7px;
+      box-shadow: 0 1px 3px rgba(154, 52, 18, 0.06);
+    }
+    .ghs-symbol-svg {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      display: block;
+    }
+    .ghs-picker-box .ghs-symbol-svg {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+    }
+    .ghs-mini-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .ghs-mini-code {
+      font-size: 10px;
+      font-weight: 800;
+      color: #b91c1c;
+    }
+    .ghs-mini-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #7c2d12;
+    }
     @media print {
       .topbar, .no-print { display: none !important; }
       body { background: #fff; }
@@ -80,37 +159,44 @@
 
     <!-- 1. UPLOAD PDF & IMPORT EXCEL (KHUSUS ADMIN) -->
     <div id="card-upload-import" class="card no-print">
-      <h3>Upload PDF SDS / Import Excel SDS</h3>
+      <h3 style="margin-top:0;">Upload PDF SDS / Import Excel SDS</h3>
+
+      <!-- PENGATURAN GEMINI API BERSAMA (UNTUK PDF & EXCEL) -->
+      <div class="gemini-bar">
+        <div>
+          <strong>Pengaturan Gemini AI (PDF &amp; Excel)</strong>
+          <div class="muted">Digunakan otomatis untuk terjemahan &amp; pemetaan 16 Seksi SDS saat upload PDF maupun import Excel.</div>
+        </div>
+        <div class="inline">
+          <input type="password" id="gemini-api-key" placeholder="Gemini API Key (opsional)" style="width:220px;" />
+          <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
+          <select id="gemini-model" title="Pilih Model Gemini" style="max-width:230px;">
+            <option value="">Auto (Pilih Otomatis)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- BAGIAN A: UPLOAD PDF -->
       <div style="margin-bottom:12px;">
         <strong>Upload &amp; Terjemahkan PDF SDS ke Bahasa Indonesia (Lengkap 16 Seksi Template Internal)</strong>
         <form id="form-upload-pdf" class="inline" style="margin-top:6px;">
           <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple required />
-          <input type="password" id="pdf-gemini-key" placeholder="Gemini API Key (opsional)" style="width:190px;" />
-          <button type="button" id="btn-check-gemini" class="btn btn-gray" onclick="checkGeminiApiKey()">Check API</button>
-          <select id="pdf-gemini-model" title="Pilih Model Gemini" style="max-width:210px;">
-            <option value="">Auto (Pilih Otomatis)</option>
-          </select>
-          <select id="pdf-divisi"></select>
-          <select id="pdf-departemen"></select>
-          <select id="pdf-plant"></select>
-          <select id="pdf-gedung"></select>
-          <select id="pdf-line"></select>
-          <select id="pdf-lokasi"></select>
-          <button type="submit" id="btn-upload-pdf" class="btn btn-green">Preview &amp; Terjemahkan PDF (16 Seksi)</button>
+          <button type="submit" id="btn-upload-pdf" class="btn btn-green">Preview &amp; Ekstrak PDF ke Struktur Excel (16 Seksi)</button>
         </form>
         <div class="muted" style="margin-top:4px;">
-          Mengekstrak teks PDF di browser, menerjemahkan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16 sesuai template SDS, lalu menampilkan preview agar bisa diedit sebelum disimpan.
+          Mengekstrak teks PDF ke struktur baris/16 seksi seperti Excel, menerjemahkan ke Bahasa Indonesia, mendukung export Excel (.xlsx), dan menyimpan dokumen PDF serta data ke database.
         </div>
 
         <!-- PANEL PREVIEW & EDIT HASIL TERJEMAHAN PDF -->
         <div id="pdf-preview-panel" style="display:none; margin-top:14px;">
           <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
             <div>
-              <strong>Preview &amp; Edit Hasil Terjemahan PDF (<span id="pdf-preview-count">0</span> file — Seksi 1 s/d 16)</strong>
-              <div class="muted">Setiap field menampilkan asal seksi PDF/Template. Periksa atau ubah nilai field sebelum menyimpan ke database &amp; Google Drive.</div>
+              <strong>Preview &amp; Edit Hasil Ekstrak PDF (<span id="pdf-preview-count">0</span> file — Struktur 16 Seksi)</strong>
+              <div class="muted">Data PDF dipetakan ke format baris 16 seksi &amp; Simbol GHS seperti Excel. Anda dapat mengunduh Excel (.xlsx), mengedit field, lalu menyimpan ke database &amp; PDF.</div>
             </div>
             <div class="inline">
-              <button type="button" id="btn-save-all-pdf" class="btn btn-green" onclick="saveAllPdfPreviews()">Simpan Semua ke Database</button>
+              <button type="button" id="btn-export-pdf-excel" class="btn" onclick="exportAllPdfDraftsToExcel()">Unduh Excel (.xlsx)</button>
+              <button type="button" id="btn-save-all-pdf" class="btn btn-green" onclick="saveAllPdfPreviews()">Simpan Semua (Data &amp; PDF)</button>
               <button type="button" class="btn btn-gray" onclick="clearPdfPreviews()">Batal / Tutup</button>
             </div>
           </div>
@@ -120,18 +206,31 @@
 
       <hr style="border:0; border-top:1px solid #e0f2fe; margin:12px 0;" />
 
+      <!-- BAGIAN B: IMPORT EXCEL -->
       <div>
-        <strong>Import Data SDS dari Excel (.xlsx / .xlsm / .xls / .csv)</strong>
+        <strong>Import Data SDS dari Excel (.xlsx / .xlsm / .xls / .csv) ke 16 Seksi SDS</strong>
         <form id="form-import-excel" class="inline" style="margin-top:6px;">
           <input type="file" id="imp-files" accept=".xlsx,.xlsm,.xls,.csv" multiple required />
-          <select id="imp-divisi"></select>
-          <select id="imp-departemen"></select>
-          <select id="imp-plant"></select>
-          <select id="imp-gedung"></select>
-          <select id="imp-line"></select>
-          <select id="imp-lokasi"></select>
-          <button type="submit" id="btn-import-excel" class="btn">Import Excel</button>
+          <button type="submit" id="btn-import-excel" class="btn">Preview &amp; Ekstrak Excel (16 Seksi)</button>
         </form>
+        <div class="muted" style="margin-top:4px;">
+          Membaca isi Excel/CSV termasuk rumus <code>=DISPIMG("ID_...",1)</code> &amp; label GHS, memetakan ke Bahasa Indonesia lengkap Seksi 1 s/d Seksi 16, lalu menampilkan preview untuk dicek/diedit sebelum simpan.
+        </div>
+
+        <!-- PANEL PREVIEW & EDIT HASIL IMPORT EXCEL -->
+        <div id="excel-preview-panel" style="display:none; margin-top:14px;">
+          <div class="inline" style="justify-content:space-between; background:#e0f2fe; padding:10px 12px; border-radius:6px;">
+            <div>
+              <strong>Preview &amp; Edit Hasil Import Excel (<span id="excel-preview-count">0</span> item — Seksi 1 s/d 16)</strong>
+              <div class="muted">Periksa hasil pemetaan 16 seksi &amp; Simbol GHS sebelum disimpan ke database &amp; Google Drive.</div>
+            </div>
+            <div class="inline">
+              <button type="button" id="btn-save-all-excel" class="btn btn-green" onclick="saveAllExcelPreviews()">Simpan Semua ke Database</button>
+              <button type="button" class="btn btn-gray" onclick="clearExcelPreviews()">Batal / Tutup</button>
+            </div>
+          </div>
+          <div id="excel-preview-list"></div>
+        </div>
       </div>
     </div>
 
@@ -140,7 +239,7 @@
       <div class="inline no-print" style="justify-content:space-between; margin-bottom:8px;">
         <h3 style="margin:0;">Daftar Data SDS (<span id="rec-count">0</span>)</h3>
         <form id="form-filter-sds" class="inline">
-          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier / lokasi..." style="width:210px;" />
+          <input type="text" id="f-q" placeholder="Cari bahan / kode / supplier / GHS..." style="width:230px;" />
           <select id="f-signal">
             <option value="">Semua Kata Sinyal</option>
             <option value="Bahaya">Bahaya / Danger</option>
@@ -149,12 +248,6 @@
             <option value="Warning">Warning</option>
             <option value="-">Kosong (-)</option>
           </select>
-          <select id="f-divisi"></select>
-          <select id="f-departemen"></select>
-          <select id="f-plant"></select>
-          <select id="f-gedung"></select>
-          <select id="f-line"></select>
-          <select id="f-lokasi"></select>
           <button type="submit" class="btn">Filter</button>
           <button type="button" class="btn btn-gray" onclick="resetSdsFilter()">Reset</button>
           <a href="./generate_qr.html" class="btn btn-green">Ke Menu Generate QR</a>
@@ -169,8 +262,7 @@
             <th>Kode Produk</th>
             <th>Supplier</th>
             <th>Kata Sinyal</th>
-            <th>Divisi / Dept</th>
-            <th>Plant / Gedung / Line / Lokasi</th>
+            <th>Simbol GHS</th>
             <th>Dokumen</th>
             <th class="no-print">Aksi</th>
           </tr>
@@ -204,12 +296,205 @@
       document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
     }
 
-    let MASTERS = { divisi: [], departemen: [], plant: [], gedung: [], line: [], lokasi: [] };
     let RECORDS = [];
-    let cascadesInitialized = false;
     let recPageSize = 10;
     let recCurrentPage = 1;
     let PDF_DRAFTS = [];
+    let EXCEL_DRAFTS = [];
+
+    const DEFAULT_GHS_MASTER = [
+      { kode_ghs: "GHS01", nama_simbol: "Eksplosif", dispimg_id: "ID_C615407AA6084C0AB9A8D749DA342CB9", keywords: "eksplosif, explosive, mudah meledak, meledak" },
+      { kode_ghs: "GHS02", nama_simbol: "Mudah Terbakar", dispimg_id: "ID_9153BE7353994A37B866460CA9AB3790", keywords: "mudah terbakar, mudah menyala, flammable, api" },
+      { kode_ghs: "GHS03", nama_simbol: "Pengoksidasi", dispimg_id: "ID_9825F82ABA7D43B29C253285D2047D39", keywords: "pengoksidasi, oxidizing, oksidator" },
+      { kode_ghs: "GHS04", nama_simbol: "Gas Bertekanan", dispimg_id: "ID_2533A2953F4C48CE874CA1243B6FFCB9", keywords: "gas bertekanan, compressed gas, gas di bawah tekanan" },
+      { kode_ghs: "GHS05", nama_simbol: "Korosif", dispimg_id: "ID_4C46572B79554E83BAB49E57B47B2D08", keywords: "korosif, corrosive, korosi" },
+      { kode_ghs: "GHS06", nama_simbol: "Beracun", dispimg_id: "ID_BCB8B2F95298485DA2D8715FC691B50D", keywords: "beracun, toksik, toxic, racun" },
+      { kode_ghs: "GHS07", nama_simbol: "Menyebabkan Iritasi", dispimg_id: "ID_BC3E67B0EC40424CAA86F7A7F9E51B85", keywords: "menyebabkan iritasi, iritasi, irritant, harmful, bahaya akut" },
+      { kode_ghs: "GHS08", nama_simbol: "Bahaya Bagi Kesehatan", dispimg_id: "ID_7E578262C3EB4AEA8BCABCC0BB69DC91", keywords: "bahaya bagi kesehatan, bahaya kesehatan, health hazard, karsinogen" },
+      { kode_ghs: "GHS09", nama_simbol: "Bahaya bagi Lingkungan", dispimg_id: "ID_F725E20581DF4B048C32929F04E6EFAA", keywords: "bahaya bagi lingkungan, bahaya lingkungan, lingkungan, environmental, akuatik" }
+    ];
+
+    let GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+
+    function renderGhsPictogramSvg_(code) {
+      const c = String(code || "").trim().toUpperCase();
+      let innerArt = "";
+
+      if (c === "GHS01") {
+        innerArt = `
+          <circle cx="32" cy="34" r="5" fill="#111827"/>
+          <path d="M32 14 L35 25 L45 18 L39 28 L50 32 L39 36 L45 46 L35 39 L32 50 L29 39 L19 46 L25 36 L14 32 L25 28 L19 18 L29 25 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS02") {
+        innerArt = `
+          <path d="M32 15 C36 22 42 25 42 34 C42 40.5 37.5 45 32 45 C26.5 45 22 40.5 22 34 C22 28 26 24 27 19 C29 22 30.5 23 32 15 Z" fill="#111827"/>
+          <path d="M32 27 C34.5 31 36.5 33 36.5 37 C36.5 40 34.5 42 32 42 C29.5 42 28 40 28 37 C28 34.5 30.5 32.5 32 27 Z" fill="#ffffff"/>
+        `;
+      } else if (c === "GHS03") {
+        innerArt = `
+          <circle cx="32" cy="40" r="7" fill="none" stroke="#111827" stroke-width="2.5"/>
+          <path d="M32 14 C35 19 39 22 39 27.5 C39 31 36 33.5 32 33.5 C28 33.5 25 31 25 27.5 C25 23 28.5 20 29.5 16.5 C31 18.5 31.5 19 32 14 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS04") {
+        innerArt = `
+          <rect x="26" y="21" width="12" height="24" rx="5" fill="#111827"/>
+          <rect x="30" y="15" width="4" height="6" fill="#111827"/>
+          <line x1="27" y1="15" x2="37" y2="15" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+      } else if (c === "GHS05") {
+        innerArt = `
+          <path d="M18 19 L26 26 M23 17 L27 21" stroke="#111827" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M46 19 L38 26 M41 17 L37 21" stroke="#111827" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M17 44 L27 44 L29 47 L35 47 L37 44 L47 44" fill="none" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="32" cy="33" r="2.2" fill="#111827"/>
+        `;
+      } else if (c === "GHS06") {
+        innerArt = `
+          <circle cx="32" cy="25" r="7.5" fill="#111827"/>
+          <circle cx="29.3" cy="24.5" r="1.7" fill="#ffffff"/>
+          <circle cx="34.7" cy="24.5" r="1.7" fill="#ffffff"/>
+          <rect x="29.5" y="31" width="5" height="4" rx="1" fill="#111827"/>
+          <line x1="22" y1="37" x2="42" y2="47" stroke="#111827" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="42" y1="37" x2="22" y2="47" stroke="#111827" stroke-width="2.6" stroke-linecap="round"/>
+        `;
+      } else if (c === "GHS07") {
+        innerArt = `
+          <rect x="29.2" y="17" width="5.6" height="18" rx="2.5" fill="#111827"/>
+          <circle cx="32" cy="41.5" r="3.2" fill="#111827"/>
+        `;
+      } else if (c === "GHS08") {
+        innerArt = `
+          <circle cx="30" cy="21" r="4.5" fill="#111827"/>
+          <path d="M21 44 C21 34 25 28 31 28 C36 28 39 33 39 44" fill="#111827"/>
+          <path d="M39 23 L40.5 27 L44.5 27 L41.2 29.5 L42.5 33.5 L39 31 L35.5 33.5 L36.8 29.5 L33.5 27 L37.5 27 Z" fill="#111827"/>
+        `;
+      } else if (c === "GHS09") {
+        innerArt = `
+          <line x1="25" y1="18" x2="25" y2="33" stroke="#111827" stroke-width="2.3" stroke-linecap="round"/>
+          <line x1="25" y1="22" x2="20" y2="19" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+          <line x1="25" y1="25" x2="30" y2="22" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+          <path d="M18 40 C22 36 27 36 31 40 C27 44 22 44 18 40 Z" fill="#111827"/>
+          <path d="M34 38 C37 35 41 35 44 38 C41 41 37 41 34 38 Z" fill="#111827"/>
+        `;
+      } else {
+        innerArt = `<text x="32" y="37" text-anchor="middle" font-size="14" font-weight="800" fill="#111827">!</text>`;
+      }
+
+      return `
+        <svg class="ghs-symbol-svg" viewBox="0 0 64 64" role="img" aria-label="${safeEscape(c)}">
+          <polygon points="32,3 61,32 32,61 3,32" fill="#dc2626"/>
+          <polygon points="32,8 56,32 32,56 8,32" fill="#ffffff"/>
+          ${innerArt}
+        </svg>
+      `;
+    }
+
+    function syncGhsMaster_(mastersObj) {
+      const list = mastersObj && Array.isArray(mastersObj.ghs_symbols) && mastersObj.ghs_symbols.length
+        ? mastersObj.ghs_symbols
+        : DEFAULT_GHS_MASTER;
+      GHS_MASTER = list.map((m) => ({
+        kode_ghs: String(m.kode_ghs || "").trim().toUpperCase(),
+        nama_simbol: String(m.nama_simbol || "").trim(),
+        dispimg_id: String(m.dispimg_id || "").trim(),
+        keywords: String(m.keywords || "").trim()
+      })).filter((m) => m.kode_ghs);
+      if (!GHS_MASTER.length) GHS_MASTER = DEFAULT_GHS_MASTER.slice();
+    }
+
+    function detectGhsCodesFromText_(rawSimbol, textContext) {
+      const validCodes = new Set(GHS_MASTER.map((m) => m.kode_ghs));
+      const matched = [];
+      const add = (code) => {
+        const up = String(code || "").trim().toUpperCase();
+        if (validCodes.has(up) && !matched.includes(up)) matched.push(up);
+      };
+
+      String(rawSimbol || "").split(/[;,|]+/).forEach((part) => {
+        const s = part.trim();
+        if (!s || s === "-") return;
+        if (validCodes.has(s.toUpperCase())) add(s.toUpperCase());
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && s.includes(m.dispimg_id)) add(m.kode_ghs);
+          if (m.nama_simbol && s.toLowerCase() === m.nama_simbol.toLowerCase()) add(m.kode_ghs);
+        });
+      });
+
+      const hay = String(textContext || "");
+      if (hay) {
+        GHS_MASTER.forEach((m) => {
+          if (m.dispimg_id && hay.includes(m.dispimg_id)) add(m.kode_ghs);
+          const kws = String(m.keywords || "").split(",").map((k) => k.trim()).filter(Boolean);
+          for (let i = 0; i < kws.length; i++) {
+            const escaped = kws[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const rx = new RegExp(`\\b${escaped}\\b`, "i");
+            if (rx.test(hay)) {
+              add(m.kode_ghs);
+              break;
+            }
+          }
+        });
+      }
+      return matched;
+    }
+
+    function formatGhsBadgesHtml_(rec) {
+      const obj = typeof rec === "object" && rec !== null ? rec : { simbol_ghs: rec };
+      const ctx = [
+        obj.dispimg_ids, obj.kata_sinyal, obj.pernyataan_bahaya,
+        obj.seksi_3_komposisi, obj.seksi_12_ekologi, obj.seksi_16_lainnya
+      ].filter(Boolean).join(" ");
+      const codes = detectGhsCodesFromText_(obj.simbol_ghs || "", ctx);
+      if (!codes.length) return `<span class="muted">-</span>`;
+      const mapByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m]));
+      return `
+        <div class="ghs-table-list">
+          ${codes.map((c) => {
+            const meta = mapByCode[c] || { kode_ghs: c, nama_simbol: "" };
+            return `
+              <div class="ghs-mini-card" title="${safeEscape(meta.dispimg_id || c)}">
+                ${renderGhsPictogramSvg_(meta.kode_ghs)}
+                <div class="ghs-mini-meta">
+                  <span class="ghs-mini-code">${safeEscape(meta.kode_ghs)}</span>
+                  <span class="ghs-mini-name">${safeEscape(meta.nama_simbol || meta.kode_ghs)}</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderGhsChecklistHtml_(prefix, idx, selectedCodes) {
+      const selSet = new Set((selectedCodes || []).map((c) => String(c || "").trim().toUpperCase()));
+      return `
+        <div class="ghs-picker-box">
+          <strong>Simbol Bahaya GHS (Master GHS01–GHS09)</strong>
+          <div class="muted">Centang simbol yang sesuai (terdeteksi otomatis dari formula DISPIMG / teks SDS, dapat diubah manual).</div>
+          <div class="ghs-picker-grid">
+            ${GHS_MASTER.map((m) => {
+              const checkedAttr = selSet.has(m.kode_ghs) ? " checked" : "";
+              return `
+                <label class="ghs-check-item">
+                  <input type="checkbox" class="${prefix}-ghs-cb-${idx}" value="${safeEscape(m.kode_ghs)}"${checkedAttr} />
+                  ${renderGhsPictogramSvg_(m.kode_ghs)}
+                  <span><strong>${safeEscape(m.kode_ghs)}</strong> — ${safeEscape(m.nama_simbol)}</span>
+                </label>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function readCheckedGhsCodes_(prefix, idx, fallbackStr = "") {
+      const els = Array.from(document.querySelectorAll(`.${prefix}-ghs-cb-${idx}`));
+      if (!els.length) {
+        return detectGhsCodesFromText_(fallbackStr, "").join(", ");
+      }
+      const checked = els.filter((cb) => cb.checked).map((cb) => cb.value.trim().toUpperCase());
+      return checked.join(", ");
+    }
 
     const DEFAULT_FIELD_SECTIONS = {
       nama_bahan: "Seksi 1 (Identifikasi Produk)",
@@ -243,28 +528,36 @@
 
     const savedKey = sessionStorage.getItem("sds_gemini_api_key") || "";
     const savedModel = sessionStorage.getItem("sds_gemini_model") || "";
-    const keyInput = document.getElementById("pdf-gemini-key");
-    const modelSelect = document.getElementById("pdf-gemini-model");
-    if (keyInput && savedKey) keyInput.value = savedKey;
-    if (keyInput) {
-      keyInput.addEventListener("change", () => {
-        sessionStorage.setItem("sds_gemini_api_key", keyInput.value.trim());
-      });
-    }
-    if (modelSelect) {
-      if (savedModel) {
-        modelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
-      }
-      modelSelect.addEventListener("change", () => {
-        sessionStorage.setItem("sds_gemini_model", modelSelect.value);
+    const geminiKeyInput = document.getElementById("gemini-api-key");
+    const geminiModelSelect = document.getElementById("gemini-model");
+
+    if (geminiKeyInput && savedKey) geminiKeyInput.value = savedKey;
+    if (geminiKeyInput) {
+      geminiKeyInput.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_api_key", geminiKeyInput.value.trim());
       });
     }
 
+    if (geminiModelSelect) {
+      if (savedModel) {
+        geminiModelSelect.innerHTML = `<option value="">Auto (Pilih Otomatis)</option><option value="${safeEscape(savedModel)}" selected>${safeEscape(savedModel)}</option>`;
+      }
+      geminiModelSelect.addEventListener("change", () => {
+        sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
+      });
+    }
+
+    function getGeminiConfig_() {
+      const apiKey = String((geminiKeyInput && geminiKeyInput.value) || sessionStorage.getItem("sds_gemini_api_key") || "").trim();
+      const selectedModel = String((geminiModelSelect && geminiModelSelect.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
+      if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      return { apiKey, selectedModel };
+    }
+
     function populateGeminiModelSelect_(models, preferredSelected = "") {
-      const sel = document.getElementById("pdf-gemini-model");
-      if (!sel) return;
+      if (!geminiModelSelect) return;
       const list = Array.isArray(models) ? models : [];
-      const currentVal = preferredSelected || sel.value || sessionStorage.getItem("sds_gemini_model") || "";
+      const currentVal = preferredSelected || geminiModelSelect.value || sessionStorage.getItem("sds_gemini_model") || "";
       const options = ['<option value="">Auto (Pilih Otomatis)</option>'];
       list.forEach((m) => {
         const selectedAttr = m === currentVal ? " selected" : "";
@@ -273,8 +566,8 @@
       if (currentVal && !list.includes(currentVal)) {
         options.push(`<option value="${safeEscape(currentVal)}" selected>${safeEscape(currentVal)}</option>`);
       }
-      sel.innerHTML = options.join("");
-      sessionStorage.setItem("sds_gemini_model", sel.value);
+      geminiModelSelect.innerHTML = options.join("");
+      sessionStorage.setItem("sds_gemini_model", geminiModelSelect.value);
     }
 
     function getActiveUser() {
@@ -316,86 +609,6 @@
         .replace(/'/g, "&#39;");
     }
 
-    function fallbackPopulateCascade(parentEl, childEl, placeholder, items) {
-      if (!childEl) return;
-      const parentVal = parentEl ? String(parentEl.value || "") : "";
-      const filtered = parentVal
-        ? items.filter((it) => String(it.parent_id ?? "") === parentVal)
-        : items;
-      childEl.innerHTML = `<option value="">${safeEscape(placeholder)}</option>` +
-        filtered.map((it) => `<option value="${safeEscape(it.id)}">${safeEscape(it.label)}</option>`).join("");
-    }
-
-    function applyCascade(parentEl, childEl, placeholder, items) {
-      if (typeof populateCascade === "function") {
-        populateCascade(parentEl, childEl, placeholder, items);
-      } else {
-        fallbackPopulateCascade(parentEl, childEl, placeholder, items);
-      }
-    }
-
-    function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
-      if (!dEl || !depEl) return;
-      const allDeps = (masters.departemen || []).map((dep) => ({
-        id: dep.id,
-        label: dep.nama_departemen,
-        parent_id: dep.divisi_id
-      }));
-      dEl.innerHTML = `<option value="">${safeEscape(prefix)}Divisi</option>` +
-        (masters.divisi || []).map((d) => `<option value="${safeEscape(d.id)}">${safeEscape(d.nama_divisi)}</option>`).join("");
-      dEl.onchange = () => applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-      applyCascade(dEl, depEl, `${prefix}Departemen`, allDeps);
-    }
-
-    function bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, prefix) {
-      const allGedung = (masters.gedung || []).map((g) => ({ id: g.id, label: g.nama_gedung, parent_id: g.plant_id }));
-      const allLine = (masters.line || []).map((ln) => ({ id: ln.id, label: ln.nama_line, parent_id: ln.gedung_id }));
-      const allLokasi = (masters.lokasi || []).map((lk) => ({ id: lk.id, label: lk.nama_lokasi, parent_id: lk.line_id }));
-
-      if (pEl) {
-        pEl.innerHTML = `<option value="">${safeEscape(prefix)}Plant</option>` +
-          (masters.plant || []).map((p) => `<option value="${safeEscape(p.id)}">${safeEscape(p.nama_plant)}</option>`).join("");
-        pEl.onchange = () => {
-          fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (gEl) {
-        gEl.onchange = () => {
-          fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-          fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-        };
-      }
-      if (lnEl) {
-        lnEl.onchange = () => fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-      }
-      fallbackPopulateCascade(pEl, gEl, `${prefix}Gedung`, allGedung);
-      fallbackPopulateCascade(gEl, lnEl, `${prefix}Line`, allLine);
-      fallbackPopulateCascade(lnEl, lEl, `${prefix}Lokasi`, allLokasi);
-    }
-
-    function setupAllCascades(masters) {
-      const sets = [
-        ["pdf-divisi", "pdf-departemen", "pdf-plant", "pdf-gedung", "pdf-line", "pdf-lokasi", "-- Pilih "],
-        ["imp-divisi", "imp-departemen", "imp-plant", "imp-gedung", "imp-line", "imp-lokasi", "-- Pilih "],
-        ["f-divisi", "f-departemen", "f-plant", "f-gedung", "f-line", "f-lokasi", "Semua "]
-      ];
-      sets.forEach(([dId, depId, pId, gId, lnId, lId, pfx]) => {
-        bindOrgCascade(document.getElementById(dId), document.getElementById(depId), masters, pfx);
-        const pEl = document.getElementById(pId);
-        const gEl = document.getElementById(gId);
-        const lnEl = document.getElementById(lnId);
-        const lEl = document.getElementById(lId);
-        if (typeof bindFacilityCascade === "function") {
-          bindFacilityCascade(pEl, gEl, lnEl, lEl, masters, pfx);
-        } else {
-          bindFacilityCascadeFallback(pEl, gEl, lnEl, lEl, masters, pfx);
-        }
-      });
-      cascadesInitialized = true;
-    }
-
     function renderRecords() {
       const canDelete = isAdminRole();
       const totalItems = RECORDS.length;
@@ -420,13 +633,11 @@
 
       const tbody = document.getElementById("tbody-records");
       if (!pageItems.length) {
-        tbody.innerHTML = `<tr><td colspan="9">Tidak ada data SDS yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8">Tidak ada data SDS yang cocok.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = pageItems.map((r) => {
-        const facText = [r.nama_plant, r.nama_gedung, r.nama_line, r.nama_lokasi].filter(Boolean).join(" / ") || "-";
-        const orgText = [r.nama_divisi, r.nama_departemen].filter(Boolean).join(" / ") || "-";
         const docLink = r.file_url
           ? `<a href="${safeEscape(r.file_url)}" target="_blank" rel="noopener" class="btn btn-gray">Buka File</a>`
           : `<span class="muted">${safeEscape(r.source_pdf || "-")}</span>`;
@@ -441,8 +652,7 @@
             <td>${safeEscape(r.kode_produk || "-")}</td>
             <td>${safeEscape(r.supplier || "-")}</td>
             <td>${safeEscape(r.kata_sinyal || "-")}</td>
-            <td>${safeEscape(orgText)}</td>
-            <td>${safeEscape(facText)}</td>
+            <td>${formatGhsBadgesHtml_(r)}</td>
             <td>${docLink}</td>
             <td class="no-print">${delBtn}</td>
           </tr>`;
@@ -464,38 +674,23 @@
     function getCurrentFilters() {
       return {
         q: document.getElementById("f-q").value.trim(),
-        signal: document.getElementById("f-signal").value,
-        divisi_id: document.getElementById("f-divisi").value,
-        departemen_id: document.getElementById("f-departemen").value,
-        plant_id: document.getElementById("f-plant").value,
-        gedung_id: document.getElementById("f-gedung").value,
-        line_id: document.getElementById("f-line").value,
-        lokasi_id: document.getElementById("f-lokasi").value
+        signal: document.getElementById("f-signal").value
       };
     }
 
     async function loadBootstrap(extraParams = {}) {
       applyRoleVisibility();
-      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
-      if (cached && !cascadesInitialized) {
-        MASTERS = cached;
-        setupAllCascades(MASTERS);
-      }
-
       try {
         const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
         }
-        MASTERS = res.masters || MASTERS;
-        if (typeof setCachedMasters === "function" && res.masters) {
-          setCachedMasters(res.masters);
+        if (res.masters) {
+          if (typeof setCachedMasters === "function") setCachedMasters(res.masters);
+          syncGhsMaster_(res.masters);
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
-        if (!cascadesInitialized) {
-          setupAllCascades(MASTERS);
-        }
         renderRecords();
       } catch (err) {
         showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
@@ -504,7 +699,6 @@
 
     function resetSdsFilter() {
       document.getElementById("form-filter-sds").reset();
-      setupAllCascades(MASTERS);
       recCurrentPage = 1;
       loadBootstrap();
     }
@@ -640,7 +834,46 @@
       } else if (/warning|awas/i.test(String(target.kata_sinyal || ""))) {
         target.kata_sinyal = "Awas";
       }
+      const ctx = [
+        target.simbol_ghs, target.dispimg_ids, target.kata_sinyal,
+        target.pernyataan_bahaya, target.seksi_3_komposisi, target.seksi_16_lainnya
+      ].filter(Boolean).join(" ");
+      target.simbol_ghs = detectGhsCodesFromText_(target.simbol_ghs, ctx).join(", ");
       return target;
+    }
+
+    function buildSdsRowTemplate_(base = {}, fallbackName = "Bahan SDS") {
+      return {
+        nama_bahan: String(base.nama_bahan || fallbackName).trim() || fallbackName,
+        kode_produk: String(base.kode_produk || "-").trim() || "-",
+        supplier: String(base.supplier || "-").trim() || "-",
+        tgl_dibuat: String(base.tgl_dibuat || "-").trim() || "-",
+        kata_sinyal: String(base.kata_sinyal || "-").trim() || "-",
+        simbol_ghs: String(base.simbol_ghs || "").trim(),
+        dispimg_ids: String(base.dispimg_ids || "").trim(),
+        pernyataan_bahaya: String(base.pernyataan_bahaya || "-").trim() || "-",
+        skor_kesehatan: String(base.skor_kesehatan || "-").trim() || "-",
+        skor_kebakaran: String(base.skor_kebakaran || "-").trim() || "-",
+        skor_reaktivitas: String(base.skor_reaktivitas || "-").trim() || "-",
+        seksi_3_komposisi: String(base.seksi_3_komposisi || "-").trim() || "-",
+        seksi_4_p3k: String(base.seksi_4_p3k || "-").trim() || "-",
+        seksi_5_kebakaran: String(base.seksi_5_kebakaran || "-").trim() || "-",
+        seksi_6_tumpahan: String(base.seksi_6_tumpahan || "-").trim() || "-",
+        penanganan: String(base.penanganan || "-").trim() || "-",
+        penyimpanan: String(base.penyimpanan || "-").trim() || "-",
+        apd_napas: String(base.apd_napas || "-").trim() || "-",
+        apd_tangan: String(base.apd_tangan || "-").trim() || "-",
+        apd_mata: String(base.apd_mata || "-").trim() || "-",
+        apd_kulit: String(base.apd_kulit || "-").trim() || "-",
+        seksi_9_fisik_kimia: String(base.seksi_9_fisik_kimia || "-").trim() || "-",
+        seksi_10_stabilitas: String(base.seksi_10_stabilitas || "-").trim() || "-",
+        seksi_11_toksikologi: String(base.seksi_11_toksikologi || "-").trim() || "-",
+        seksi_12_ekologi: String(base.seksi_12_ekologi || "-").trim() || "-",
+        seksi_13_limbah: String(base.seksi_13_limbah || "-").trim() || "-",
+        transport_imdg: String(base.transport_imdg || "N/A").trim() || "N/A",
+        seksi_15_peraturan: String(base.seksi_15_peraturan || "-").trim() || "-",
+        seksi_16_lainnya: String(base.seksi_16_lainnya || "-").trim() || "-"
+      };
     }
 
     function detectDetectedSections_(pdfText) {
@@ -751,8 +984,9 @@
       return s;
     }
 
+    // Fungsi Check API & Model dari index (72)_2.html yang sudah terbukti berhasil
     async function callGeminiModel_(modelName, prompt, apiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const resp = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -774,7 +1008,7 @@
 
     async function checkGeminiApiKey() {
       const btn = document.getElementById("btn-check-gemini");
-      const keyEl = document.getElementById("pdf-gemini-key");
+      const keyEl = document.getElementById("gemini-api-key");
       const apiKey = String((keyEl && keyEl.value) || "").trim();
       if (!apiKey) {
         showFlash("Isi Gemini API Key terlebih dahulu sebelum klik Check API.");
@@ -801,7 +1035,7 @@
           ...models.filter((m) => !/flash/i.test(m))
         ];
 
-        const chosenManual = String((modelSelect && modelSelect.value) || "").trim();
+        const chosenManual = String((geminiModelSelect && geminiModelSelect.value) || "").trim();
         const tryOrder = chosenManual
           ? [chosenManual, ...ordered.filter((m) => m !== chosenManual)]
           : ordered;
@@ -827,7 +1061,7 @@
         }
 
         populateGeminiModelSelect_(models, chosenManual || activeModel);
-        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — bisa dipilih di dropdown).`);
+        showFlash(`Gemini API Key VALID & AKTIF! Model siap digunakan: ${activeModel} (total ${models.length} model teks tersedia — berlaku untuk PDF & Excel).`);
       } catch (err) {
         const msg = (err && err.message) || "Error tidak diketahui";
         showFlash(`Check API GAGAL: ${msg}`);
@@ -847,7 +1081,7 @@
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`);
       const data = await resp.json();
       if (!resp.ok || data.error) {
         const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
@@ -860,25 +1094,11 @@
         .filter((name) => isTextGeminiModel_(name));
     }
 
-    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey) {
+    async function runGeminiWithFallback_(prompt, apiKey, preferredModel = "") {
       const cleanKey = String(apiKey || "").trim();
-      const selEl = document.getElementById("pdf-gemini-model");
-      const selectedModel = String((selEl && selEl.value) || sessionStorage.getItem("sds_gemini_model") || "").trim();
-
-      const prompt = [
-        "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
-        "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
-        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya, sections_map.",
-        "Untuk sections_map, sertakan keterangan seksi asal di PDF untuk tiap field (misal: 'Seksi 1', 'Seksi 2', 'Seksi 3', ..., 'Seksi 16').",
-        "Ringkas namun informatif dalam Bahasa Indonesia. Jika suatu field tidak ditemukan, isi dengan '-'.",
-        `Nama file fallback: ${fallbackName}`,
-        "Isi teks PDF:",
-        pdfText.slice(0, 18000)
-      ].join("\n");
-
       const defaultCandidates = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
-      const candidateModels = selectedModel
-        ? [selectedModel, ...defaultCandidates.filter((x) => x !== selectedModel)]
+      const candidateModels = preferredModel
+        ? [preferredModel, ...defaultCandidates.filter((x) => x !== preferredModel)]
         : defaultCandidates;
 
       let parsed = null;
@@ -902,7 +1122,7 @@
       if (!parsed) {
         try {
           const discovered = await listAvailableGeminiModels_(cleanKey);
-          populateGeminiModelSelect_(discovered, selectedModel);
+          populateGeminiModelSelect_(discovered, preferredModel);
           const flashFirst = [
             ...discovered.filter((name) => /gemini-flash-latest/i.test(name)),
             ...discovered.filter((name) => /flash/i.test(name) && !/gemini-flash-latest/i.test(name)),
@@ -931,50 +1151,40 @@
         throw lastErr || new Error("Gagal mendapatkan respons JSON dari Gemini");
       }
 
+      return { parsed, usedModel: usedModel || preferredModel || "gemini" };
+    }
+
+    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel) {
+      const prompt = [
+        "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
+        "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
+        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, simbol_ghs, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya, sections_map.",
+        "Untuk simbol_ghs, isi kode GHS01..GHS09 yang sesuai (pisahkan koma jika lebih dari satu) berdasarkan bahaya SDS.",
+        "Untuk sections_map, sertakan keterangan seksi asal di PDF untuk tiap field (misal: 'Seksi 1', 'Seksi 2', 'Seksi 3', ..., 'Seksi 16').",
+        "Ringkas namun informatif dalam Bahasa Indonesia. Jika suatu field tidak ditemukan, isi dengan '-'.",
+        `Nama file fallback: ${fallbackName}`,
+        "Isi teks PDF:",
+        pdfText.slice(0, 18000)
+      ].join("\n");
+
+      const { parsed, usedModel } = await runGeminiWithFallback_(prompt, apiKey, selectedModel);
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
       const out = translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
-      out._geminiModel = usedModel || selectedModel || "gemini";
+      out._geminiModel = usedModel;
       return out;
     }
 
-    async function parsePdfFileToTemplate_(file, apiKey) {
+    async function parsePdfFileToTemplate_(file, apiKey, selectedModel) {
       const fallbackName = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim() || "Dokumen SDS";
       const pdfText = await extractPdfText_(file);
       const detectedSections = detectDetectedSections_(pdfText);
 
       if (!pdfText) {
         return {
-          parsed: {
-            nama_bahan: fallbackName,
-            kode_produk: "-",
-            supplier: "-",
-            tgl_dibuat: "-",
-            kata_sinyal: "-",
-            pernyataan_bahaya: "-",
-            skor_kesehatan: "-",
-            skor_kebakaran: "-",
-            skor_reaktivitas: "-",
-            seksi_3_komposisi: "-",
-            seksi_4_p3k: "-",
-            seksi_5_kebakaran: "-",
-            seksi_6_tumpahan: "-",
-            penanganan: "-",
-            penyimpanan: "-",
-            apd_napas: "-",
-            apd_tangan: "-",
-            apd_mata: "-",
-            apd_kulit: "-",
-            seksi_9_fisik_kimia: "-",
-            seksi_10_stabilitas: "-",
-            seksi_11_toksikologi: "-",
-            seksi_12_ekologi: "-",
-            seksi_13_limbah: "-",
-            transport_imdg: "N/A",
-            seksi_15_peraturan: "-",
-            seksi_16_lainnya: "-",
+          parsed: Object.assign(buildSdsRowTemplate_({}, fallbackName), {
             sections_map: Object.assign({}, DEFAULT_FIELD_SECTIONS)
-          },
+          }),
           detectedSections: [],
           sourceMode: "PDF tanpa layer teks (Scan) — perlu input/edit manual"
         };
@@ -982,11 +1192,11 @@
 
       if (apiKey) {
         try {
-          const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey);
+          const gemRes = await translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel);
           return { parsed: gemRes, detectedSections, sourceMode: `Terjemahan Gemini AI (${gemRes._geminiModel || "16 Seksi"})` };
         } catch (err) {
           const errMsg = (err && err.message) || "Error tidak diketahui";
-          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia. Cek API Key / kuota / jaringan.");
+          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia.");
         }
       }
       return {
@@ -994,6 +1204,44 @@
         detectedSections,
         sourceMode: "Kamus Lokal Bahasa Indonesia (16 Seksi)"
       };
+    }
+
+    function buildExcelRowsFromDrafts_(draftsList) {
+      return (draftsList || []).map((d) => {
+        const p = (d && d.parsed) || {};
+        return buildSdsRowTemplate_(p, (d && d.filename) || "Bahan SDS");
+      });
+    }
+
+    function downloadRowsAsExcel_(rows, fileBaseName = "SDS_PDF_Extracted") {
+      if (typeof XLSX === "undefined") {
+        showFlash("Library XLSX belum termuat.");
+        return;
+      }
+      const cleanRows = (rows || []).map((r) => buildSdsRowTemplate_(r, r.nama_bahan || "Bahan SDS"));
+      if (!cleanRows.length) {
+        showFlash("Tidak ada baris data SDS untuk diunduh ke Excel.");
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(cleanRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "SDS_16_Seksi");
+      const safeName = String(fileBaseName || "SDS_PDF_Extracted").replace(/[^A-Za-z0-9_-]+/g, "_") + ".xlsx";
+      XLSX.writeFile(wb, safeName);
+      showFlash(`File Excel "${safeName}" berhasil dibuat (${cleanRows.length} baris — 16 Seksi & Simbol GHS).`);
+    }
+
+    function exportSinglePdfDraftToExcel(idx) {
+      const d = collectDraftFields_(idx);
+      if (!d) return;
+      const base = String(d.filename || "SDS_PDF").replace(/\.pdf$/i, "");
+      downloadRowsAsExcel_([d.parsed], `${base}_16Seksi`);
+    }
+
+    function exportAllPdfDraftsToExcel() {
+      const collected = PDF_DRAFTS.map((_, i) => collectDraftFields_(i)).filter(Boolean);
+      const rows = buildExcelRowsFromDrafts_(collected);
+      downloadRowsAsExcel_(rows, "SDS_Hasil_PDF_16Seksi");
     }
 
     function collectDraftFields_(idx) {
@@ -1004,12 +1252,15 @@
         const v = el ? String(el.value || "").trim() : String(d.parsed[field] || def);
         return v || def;
       };
+      const checkedGhs = readCheckedGhsCodes_("pv", idx, d.parsed.simbol_ghs || "");
       d.parsed = {
         nama_bahan: getVal("nama_bahan"),
         kode_produk: getVal("kode_produk"),
         supplier: getVal("supplier"),
         tgl_dibuat: getVal("tgl_dibuat"),
         kata_sinyal: getVal("kata_sinyal"),
+        simbol_ghs: checkedGhs,
+        dispimg_ids: String(d.parsed.dispimg_ids || ""),
         pernyataan_bahaya: getVal("pernyataan_bahaya"),
         skor_kesehatan: getVal("skor_kesehatan"),
         skor_kebakaran: getVal("skor_kebakaran"),
@@ -1034,7 +1285,53 @@
         seksi_16_lainnya: getVal("seksi_16_lainnya"),
         sections_map: d.parsed.sections_map || Object.assign({}, DEFAULT_FIELD_SECTIONS)
       };
+      d.rows = [buildSdsRowTemplate_(d.parsed, d.filename)];
       return d;
+    }
+
+    function renderSds16FormFields_(prefix, idx, dataObj, secMap) {
+      const p = dataObj || {};
+      const fieldLabel = (labelText, fieldKey) =>
+        `${safeEscape(labelText)} <span class="sec-tag">${safeEscape((secMap && secMap[fieldKey]) || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
+      const selectedGhs = detectGhsCodesFromText_(p.simbol_ghs, [
+        p.simbol_ghs, p.dispimg_ids, p.kata_sinyal, p.pernyataan_bahaya, p.seksi_3_komposisi, p.seksi_16_lainnya
+      ].join(" "));
+
+      return `
+        ${renderGhsChecklistHtml_(prefix, idx, selectedGhs)}
+        <div class="preview-grid">
+          <div class="field-group"><label>${fieldLabel("Nama Bahan Kimia", "nama_bahan")}</label><input type="text" id="${prefix}-${idx}-nama_bahan" value="${safeEscape(p.nama_bahan || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Kode Produk Bahan Kimia", "kode_produk")}</label><input type="text" id="${prefix}-${idx}-kode_produk" value="${safeEscape(p.kode_produk || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Pabrik Pembuat / Supplier", "supplier")}</label><input type="text" id="${prefix}-${idx}-supplier" value="${safeEscape(p.supplier || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Tanggal Dibuat", "tgl_dibuat")}</label><input type="text" id="${prefix}-${idx}-tgl_dibuat" value="${safeEscape(p.tgl_dibuat || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Kata Sinyal", "kata_sinyal")}</label><input type="text" id="${prefix}-${idx}-kata_sinyal" value="${safeEscape(p.kata_sinyal || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Kesehatan (0-4)", "skor_kesehatan")}</label><input type="text" id="${prefix}-${idx}-skor_kesehatan" value="${safeEscape(p.skor_kesehatan || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Kebakaran (0-4)", "skor_kebakaran")}</label><input type="text" id="${prefix}-${idx}-skor_kebakaran" value="${safeEscape(p.skor_kebakaran || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Reaktivitas (0-4)", "skor_reaktivitas")}</label><input type="text" id="${prefix}-${idx}-skor_reaktivitas" value="${safeEscape(p.skor_reaktivitas || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Perlindungan Pernapasan", "apd_napas")}</label><input type="text" id="${prefix}-${idx}-apd_napas" value="${safeEscape(p.apd_napas || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Perlindungan Tangan", "apd_tangan")}</label><input type="text" id="${prefix}-${idx}-apd_tangan" value="${safeEscape(p.apd_tangan || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Perlindungan Mata", "apd_mata")}</label><input type="text" id="${prefix}-${idx}-apd_mata" value="${safeEscape(p.apd_mata || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Perlindungan Kulit", "apd_kulit")}</label><input type="text" id="${prefix}-${idx}-apd_kulit" value="${safeEscape(p.apd_kulit || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Transportasi IMO / IMDG", "transport_imdg")}</label><input type="text" id="${prefix}-${idx}-transport_imdg" value="${safeEscape(p.transport_imdg || "N/A")}" /></div>
+        </div>
+
+        <div class="preview-textarea-grid">
+          <div class="field-group"><label>${fieldLabel("Pernyataan Bahaya", "pernyataan_bahaya")}</label><textarea id="${prefix}-${idx}-pernyataan_bahaya">${safeEscape(p.pernyataan_bahaya || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Informasi Komposisi", "seksi_3_komposisi")}</label><textarea id="${prefix}-${idx}-seksi_3_komposisi">${safeEscape(p.seksi_3_komposisi || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Tindakan Pertama pada Kecelakaan (P3K)", "seksi_4_p3k")}</label><textarea id="${prefix}-${idx}-seksi_4_p3k">${safeEscape(p.seksi_4_p3k || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Tindakan Penanggulangan Kebakaran", "seksi_5_kebakaran")}</label><textarea id="${prefix}-${idx}-seksi_5_kebakaran">${safeEscape(p.seksi_5_kebakaran || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Tindakan terhadap Tumpahan & Kebocoran", "seksi_6_tumpahan")}</label><textarea id="${prefix}-${idx}-seksi_6_tumpahan">${safeEscape(p.seksi_6_tumpahan || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Penanganan Aman", "penanganan")}</label><textarea id="${prefix}-${idx}-penanganan">${safeEscape(p.penanganan || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Penyimpanan Aman", "penyimpanan")}</label><textarea id="${prefix}-${idx}-penyimpanan">${safeEscape(p.penyimpanan || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Karakteristik Fisik & Kimiawi", "seksi_9_fisik_kimia")}</label><textarea id="${prefix}-${idx}-seksi_9_fisik_kimia">${safeEscape(p.seksi_9_fisik_kimia || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Data Reaktivitas & Stabilitas", "seksi_10_stabilitas")}</label><textarea id="${prefix}-${idx}-seksi_10_stabilitas">${safeEscape(p.seksi_10_stabilitas || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Informasi Toksikologi", "seksi_11_toksikologi")}</label><textarea id="${prefix}-${idx}-seksi_11_toksikologi">${safeEscape(p.seksi_11_toksikologi || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Informasi Ekologi", "seksi_12_ekologi")}</label><textarea id="${prefix}-${idx}-seksi_12_ekologi">${safeEscape(p.seksi_12_ekologi || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Pembuangan Limbah", "seksi_13_limbah")}</label><textarea id="${prefix}-${idx}-seksi_13_limbah">${safeEscape(p.seksi_13_limbah || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Informasi Peraturan", "seksi_15_peraturan")}</label><textarea id="${prefix}-${idx}-seksi_15_peraturan">${safeEscape(p.seksi_15_peraturan || "-")}</textarea></div>
+          <div class="field-group"><label>${fieldLabel("Informasi Lainnya", "seksi_16_lainnya")}</label><textarea id="${prefix}-${idx}-seksi_16_lainnya">${safeEscape(p.seksi_16_lainnya || "-")}</textarea></div>
+        </div>
+      `;
     }
 
     function renderPdfPreviewPanel() {
@@ -1057,11 +1354,8 @@
         const p = draft.parsed || {};
         const secMap = Object.assign({}, DEFAULT_FIELD_SECTIONS, p.sections_map || {});
         const secSummary = (draft.detectedSections && draft.detectedSections.length)
-          ? `Seksi terdeteksi di PDF: ${draft.detectedSections.join(", ")}`
-          : "Mengacu pada pemetaan lengkap Seksi 1 s/d Seksi 16 Template SDS";
-
-        const fieldLabel = (labelText, fieldKey) =>
-          `${safeEscape(labelText)} <span class="sec-tag">${safeEscape(secMap[fieldKey] || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
+          ? `Seksi terdeteksi di PDF: ${draft.detectedSections.join(", ")} · Siap format baris Excel (16 Seksi)`
+          : "Mengacu pada pemetaan lengkap Seksi 1 s/d Seksi 16 (format baris Excel & PDF)";
 
         return `
           <div class="preview-box" id="pdf-draft-card-${idx}">
@@ -1072,124 +1366,12 @@
                 <div class="muted">${safeEscape(secSummary)}</div>
               </div>
               <div class="inline">
-                <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan ke Database</button>
+                <button type="button" class="btn btn-gray" onclick="exportSinglePdfDraftToExcel(${idx})">Export .xlsx</button>
+                <button type="button" class="btn btn-green" onclick="saveSinglePdfDraft(${idx})">Simpan (Data &amp; PDF)</button>
                 <button type="button" class="btn btn-gray" onclick="removePdfDraft(${idx})">Buang</button>
               </div>
             </div>
-
-            <div class="preview-grid">
-              <div class="field-group">
-                <label>${fieldLabel("Nama Bahan Kimia", "nama_bahan")}</label>
-                <input type="text" id="pv-${idx}-nama_bahan" value="${safeEscape(p.nama_bahan || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Kode Produk Bahan Kimia", "kode_produk")}</label>
-                <input type="text" id="pv-${idx}-kode_produk" value="${safeEscape(p.kode_produk || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Pabrik Pembuat / Supplier", "supplier")}</label>
-                <input type="text" id="pv-${idx}-supplier" value="${safeEscape(p.supplier || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Tanggal Dibuat", "tgl_dibuat")}</label>
-                <input type="text" id="pv-${idx}-tgl_dibuat" value="${safeEscape(p.tgl_dibuat || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Kata Sinyal", "kata_sinyal")}</label>
-                <input type="text" id="pv-${idx}-kata_sinyal" value="${safeEscape(p.kata_sinyal || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Skor Kesehatan (0-4)", "skor_kesehatan")}</label>
-                <input type="text" id="pv-${idx}-skor_kesehatan" value="${safeEscape(p.skor_kesehatan || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Skor Kebakaran (0-4)", "skor_kebakaran")}</label>
-                <input type="text" id="pv-${idx}-skor_kebakaran" value="${safeEscape(p.skor_kebakaran || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Skor Reaktivitas (0-4)", "skor_reaktivitas")}</label>
-                <input type="text" id="pv-${idx}-skor_reaktivitas" value="${safeEscape(p.skor_reaktivitas || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Perlindungan Pernapasan", "apd_napas")}</label>
-                <input type="text" id="pv-${idx}-apd_napas" value="${safeEscape(p.apd_napas || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Perlindungan Tangan", "apd_tangan")}</label>
-                <input type="text" id="pv-${idx}-apd_tangan" value="${safeEscape(p.apd_tangan || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Perlindungan Mata", "apd_mata")}</label>
-                <input type="text" id="pv-${idx}-apd_mata" value="${safeEscape(p.apd_mata || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Perlindungan Kulit", "apd_kulit")}</label>
-                <input type="text" id="pv-${idx}-apd_kulit" value="${safeEscape(p.apd_kulit || "-")}" />
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Transportasi IMO / IMDG", "transport_imdg")}</label>
-                <input type="text" id="pv-${idx}-transport_imdg" value="${safeEscape(p.transport_imdg || "N/A")}" />
-              </div>
-            </div>
-
-            <div class="preview-textarea-grid">
-              <div class="field-group">
-                <label>${fieldLabel("Pernyataan Bahaya", "pernyataan_bahaya")}</label>
-                <textarea id="pv-${idx}-pernyataan_bahaya">${safeEscape(p.pernyataan_bahaya || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Informasi Komposisi", "seksi_3_komposisi")}</label>
-                <textarea id="pv-${idx}-seksi_3_komposisi">${safeEscape(p.seksi_3_komposisi || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Tindakan Pertama pada Kecelakaan (P3K)", "seksi_4_p3k")}</label>
-                <textarea id="pv-${idx}-seksi_4_p3k">${safeEscape(p.seksi_4_p3k || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Tindakan Penanggulangan Kebakaran", "seksi_5_kebakaran")}</label>
-                <textarea id="pv-${idx}-seksi_5_kebakaran">${safeEscape(p.seksi_5_kebakaran || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Tindakan terhadap Tumpahan & Kebocoran", "seksi_6_tumpahan")}</label>
-                <textarea id="pv-${idx}-seksi_6_tumpahan">${safeEscape(p.seksi_6_tumpahan || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Penanganan Aman", "penanganan")}</label>
-                <textarea id="pv-${idx}-penanganan">${safeEscape(p.penanganan || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Penyimpanan Aman", "penyimpanan")}</label>
-                <textarea id="pv-${idx}-penyimpanan">${safeEscape(p.penyimpanan || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Karakteristik Fisik & Kimiawi", "seksi_9_fisik_kimia")}</label>
-                <textarea id="pv-${idx}-seksi_9_fisik_kimia">${safeEscape(p.seksi_9_fisik_kimia || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Data Reaktivitas & Stabilitas", "seksi_10_stabilitas")}</label>
-                <textarea id="pv-${idx}-seksi_10_stabilitas">${safeEscape(p.seksi_10_stabilitas || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Informasi Toksikologi", "seksi_11_toksikologi")}</label>
-                <textarea id="pv-${idx}-seksi_11_toksikologi">${safeEscape(p.seksi_11_toksikologi || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Informasi Ekologi", "seksi_12_ekologi")}</label>
-                <textarea id="pv-${idx}-seksi_12_ekologi">${safeEscape(p.seksi_12_ekologi || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Pembuangan Limbah", "seksi_13_limbah")}</label>
-                <textarea id="pv-${idx}-seksi_13_limbah">${safeEscape(p.seksi_13_limbah || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Informasi Peraturan", "seksi_15_peraturan")}</label>
-                <textarea id="pv-${idx}-seksi_15_peraturan">${safeEscape(p.seksi_15_peraturan || "-")}</textarea>
-              </div>
-              <div class="field-group">
-                <label>${fieldLabel("Informasi Lainnya", "seksi_16_lainnya")}</label>
-                <textarea id="pv-${idx}-seksi_16_lainnya">${safeEscape(p.seksi_16_lainnya || "-")}</textarea>
-              </div>
-            </div>
+            ${renderSds16FormFields_("pv", idx, p, secMap)}
           </div>
         `;
       }).join("");
@@ -1213,21 +1395,19 @@
       }
       if (!draftsToSave.length) return false;
 
-      const payloadFiles = draftsToSave.map((d) => ({
-        filename: d.filename,
-        mime: d.mime,
-        base64: d.base64,
-        parsed: d.parsed
-      }));
+      const payloadFiles = draftsToSave.map((d) => {
+        const cleanRow = buildSdsRowTemplate_(d.parsed, d.filename);
+        return {
+          filename: d.filename,
+          mime: d.mime || "application/pdf",
+          base64: d.base64,
+          rows: [cleanRow],
+          parsed: d.parsed
+        };
+      });
 
       const res = await callApi("upload_pdf", {
-        files: payloadFiles,
-        divisi_id: document.getElementById("pdf-divisi").value,
-        departemen_id: document.getElementById("pdf-departemen").value,
-        plant_id: document.getElementById("pdf-plant").value,
-        gedung_id: document.getElementById("pdf-gedung").value,
-        line_id: document.getElementById("pdf-line").value,
-        lokasi_id: document.getElementById("pdf-lokasi").value
+        files: payloadFiles
       }, "POST");
 
       if (res && res.message) showFlash(res.message);
@@ -1266,10 +1446,90 @@
       }
     }
 
+    async function extractDispimgIdsFromExcel_(file) {
+      if (typeof XLSX === "undefined") return [];
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
+      const ids = [];
+      const addId = (id) => {
+        const s = String(id || "").trim();
+        if (/^ID_[A-Za-z0-9_]+$/i.test(s) && !ids.includes(s)) ids.push(s);
+      };
+      (wb.SheetNames || []).forEach((shName) => {
+        const ws = wb.Sheets[shName];
+        if (!ws) return;
+        Object.keys(ws).forEach((cellKey) => {
+          if (cellKey.startsWith("!")) return;
+          const cell = ws[cellKey];
+          if (!cell) return;
+          const fStr = String(cell.f || "");
+          const vStr = String(cell.v || "");
+          const combined = `${fStr} ${vStr}`;
+          const rx = /DISPIMG\s*\(\s*["']?(ID_[A-Za-z0-9_]+)["']?/gi;
+          let m;
+          while ((m = rx.exec(combined)) !== null) {
+            addId(m[1]);
+          }
+        });
+      });
+      return ids;
+    }
+
+    async function extractExcelDumpForGemini_(file) {
+      if (typeof XLSX === "undefined") return "";
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
+      const parts = [];
+      wb.SheetNames.slice(0, 3).forEach((shName) => {
+        const ws = wb.Sheets[shName];
+        const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+        const nonEmptyLines = (grid || [])
+          .map((row) => (row || []).map((c) => String(c ?? "").trim()).filter(Boolean).join(" | "))
+          .filter(Boolean);
+        if (nonEmptyLines.length) {
+          parts.push(`[Sheet: ${shName}]\n` + nonEmptyLines.join("\n"));
+        }
+      });
+      const dispIds = await extractDispimgIdsFromExcel_(file);
+      if (dispIds.length) {
+        parts.push(`[DISPIMG IDs terdeteksi]: ${dispIds.join(", ")}`);
+      }
+      return parts.join("\n\n").slice(0, 18000);
+    }
+
+    async function mapExcelWithGemini_(excelText, fallbackName, apiKey, selectedModel, dispimgIds = []) {
+      const prompt = [
+        "Ekstrak, terjemahkan ke Bahasa Indonesia, dan petakan data Excel SDS berikut secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai skema database SDS.",
+        "Jika Excel berisi 1 dokumen SDS (form/template), kembalikan array berisi 1 objek JSON; jika berisi tabel banyak bahan/item SDS, kembalikan array objek JSON untuk tiap item.",
+        "Kembalikan HANYA JSON array valid tanpa markdown fence. Setiap objek wajib memiliki key persis:",
+        "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, simbol_ghs, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya.",
+        "Untuk simbol_ghs, isi kode GHS01..GHS09 yang sesuai (pisahkan koma jika lebih dari satu) berdasarkan label/DISPIMG/bahaya.",
+        "Untuk kata_sinyal gunakan 'Bahaya', 'Awas', atau '-'. Jika suatu informasi tidak ada di Excel, isi '-' (atau 'N/A' untuk transport_imdg).",
+        `Nama file fallback: ${fallbackName}`,
+        "Isi data Excel:",
+        excelText
+      ].join("\n");
+
+      const { parsed, usedModel } = await runGeminiWithFallback_(prompt, apiKey, selectedModel);
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed.records) ? parsed.records : [parsed]);
+
+      const dispStr = dispimgIds.join(", ");
+      const rows = rawList
+        .filter((it) => it && typeof it === "object")
+        .map((it) => translateDraftFieldsToId_(buildSdsRowTemplate_(Object.assign({ dispimg_ids: dispStr }, it), fallbackName)));
+
+      return {
+        rows: rows.length ? rows : [buildSdsRowTemplate_({ dispimg_ids: dispStr }, fallbackName)],
+        modelName: usedModel
+      };
+    }
+
     async function parseExcelFileToRows(file) {
       if (typeof XLSX === "undefined") return [];
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: "array" });
+      const wb = XLSX.read(buf, { type: "array", cellFormula: true });
       const firstSheetName = wb.SheetNames[0];
       if (!firstSheetName) return [];
       const ws = wb.Sheets[firstSheetName];
@@ -1411,15 +1671,17 @@
         if (transportImdg !== "N/A") break;
       }
 
+      const dispIds = await extractDispimgIdsFromExcel_(file);
       const fallbackName = file.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
       const namaBahan = extractAfterColon(["nama bahan kimia", "nama bahan"], 2, true);
 
-      return [{
+      return [translateDraftFieldsToId_({
         nama_bahan: namaBahan !== "-" ? namaBahan : fallbackName,
         kode_produk: extractAfterColon(["kode produk bahan kimia", "kode produk"], 1, true),
         supplier: extractAfterColon(["pabrik pembuat/supplier", "pabrik pembuat", "supplier"], 3, true),
         tgl_dibuat: extractAfterColon(["tanggal dibuat", "tgl dibuat"], 1, true),
         kata_sinyal: extractAfterColon(["kata sinyal"], 1, true),
+        dispimg_ids: dispIds.join(", "),
         pernyataan_bahaya: extractAfterColon(["pernyataan bahaya"], 5, true),
         skor_kesehatan: skorKesehatan,
         skor_kebakaran: skorKebakaran,
@@ -1442,7 +1704,158 @@
         transport_imdg: transportImdg,
         seksi_15_peraturan: extractExcelSectionBody(15),
         seksi_16_lainnya: extractExcelSectionBody(16)
-      }];
+      })];
+    }
+
+    function collectExcelDraftFields_(idx) {
+      const d = EXCEL_DRAFTS[idx];
+      if (!d) return null;
+      const getVal = (field, def = "-") => {
+        const el = document.getElementById(`ev-${idx}-${field}`);
+        const v = el ? String(el.value || "").trim() : String((d.row && d.row[field]) || def);
+        return v || def;
+      };
+      const checkedGhs = readCheckedGhsCodes_("ev", idx, (d.row && d.row.simbol_ghs) || "");
+      d.row = {
+        nama_bahan: getVal("nama_bahan", d.fallbackName || "Bahan SDS"),
+        kode_produk: getVal("kode_produk"),
+        supplier: getVal("supplier"),
+        tgl_dibuat: getVal("tgl_dibuat"),
+        kata_sinyal: getVal("kata_sinyal"),
+        simbol_ghs: checkedGhs,
+        dispimg_ids: String((d.row && d.row.dispimg_ids) || ""),
+        pernyataan_bahaya: getVal("pernyataan_bahaya"),
+        skor_kesehatan: getVal("skor_kesehatan"),
+        skor_kebakaran: getVal("skor_kebakaran"),
+        skor_reaktivitas: getVal("skor_reaktivitas"),
+        seksi_3_komposisi: getVal("seksi_3_komposisi"),
+        seksi_4_p3k: getVal("seksi_4_p3k"),
+        seksi_5_kebakaran: getVal("seksi_5_kebakaran"),
+        seksi_6_tumpahan: getVal("seksi_6_tumpahan"),
+        penanganan: getVal("penanganan"),
+        penyimpanan: getVal("penyimpanan"),
+        apd_napas: getVal("apd_napas"),
+        apd_tangan: getVal("apd_tangan"),
+        apd_mata: getVal("apd_mata"),
+        apd_kulit: getVal("apd_kulit"),
+        seksi_9_fisik_kimia: getVal("seksi_9_fisik_kimia"),
+        seksi_10_stabilitas: getVal("seksi_10_stabilitas"),
+        seksi_11_toksikologi: getVal("seksi_11_toksikologi"),
+        seksi_12_ekologi: getVal("seksi_12_ekologi"),
+        seksi_13_limbah: getVal("seksi_13_limbah"),
+        transport_imdg: getVal("transport_imdg", "N/A"),
+        seksi_15_peraturan: getVal("seksi_15_peraturan"),
+        seksi_16_lainnya: getVal("seksi_16_lainnya")
+      };
+      return d;
+    }
+
+    function renderExcelPreviewPanel() {
+      const panel = document.getElementById("excel-preview-panel");
+      const listEl = document.getElementById("excel-preview-list");
+      const countEl = document.getElementById("excel-preview-count");
+      if (!panel || !listEl) return;
+
+      if (!EXCEL_DRAFTS.length) {
+        panel.style.display = "none";
+        listEl.innerHTML = "";
+        if (countEl) countEl.textContent = "0";
+        return;
+      }
+
+      panel.style.display = "block";
+      if (countEl) countEl.textContent = String(EXCEL_DRAFTS.length);
+
+      listEl.innerHTML = EXCEL_DRAFTS.map((d, idx) => {
+        const p = d.row || {};
+        return `
+          <div class="preview-box" id="excel-draft-card-${idx}">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>Item #${idx + 1}: ${safeEscape(p.nama_bahan || d.filename)}</strong>
+                <span class="muted"> — File: ${safeEscape(d.filename)} (${safeEscape(d.sourceMode)})</span>
+              </div>
+              <div class="inline">
+                <button type="button" class="btn btn-green" onclick="saveSingleExcelDraft(${idx})">Simpan ke Database</button>
+                <button type="button" class="btn btn-gray" onclick="removeExcelDraft(${idx})">Buang</button>
+              </div>
+            </div>
+            ${renderSds16FormFields_("ev", idx, p, DEFAULT_FIELD_SECTIONS)}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function clearExcelPreviews() {
+      EXCEL_DRAFTS = [];
+      renderExcelPreviewPanel();
+    }
+
+    function removeExcelDraft(idx) {
+      EXCEL_DRAFTS.forEach((_, i) => collectExcelDraftFields_(i));
+      EXCEL_DRAFTS.splice(idx, 1);
+      renderExcelPreviewPanel();
+    }
+
+    async function persistExcelDraftsToDb_(draftsToSave) {
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh mengimpor Excel SDS.");
+        return false;
+      }
+      if (!draftsToSave.length) return false;
+
+      const grouped = new Map();
+      draftsToSave.forEach((d) => {
+        const key = d.fileKey;
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            filename: d.filename,
+            mime: d.mime,
+            base64: d.base64,
+            rows: []
+          });
+        }
+        grouped.get(key).rows.push(d.row);
+      });
+
+      const res = await callApi("import_excel", {
+        files: Array.from(grouped.values())
+      }, "POST");
+
+      if (res && res.message) showFlash(res.message);
+      if (res && res.ok) {
+        recCurrentPage = 1;
+        await loadBootstrap();
+        return true;
+      }
+      return false;
+    }
+
+    async function saveSingleExcelDraft(idx) {
+      const draft = collectExcelDraftFields_(idx);
+      if (!draft) return;
+      const ok = await persistExcelDraftsToDb_([draft]);
+      if (ok) {
+        EXCEL_DRAFTS.splice(idx, 1);
+        renderExcelPreviewPanel();
+      }
+    }
+
+    async function saveAllExcelPreviews() {
+      const btn = document.getElementById("btn-save-all-excel");
+      try {
+        if (btn) btn.disabled = true;
+        const collected = EXCEL_DRAFTS.map((_, i) => collectExcelDraftFields_(i)).filter(Boolean);
+        const ok = await persistExcelDraftsToDb_(collected);
+        if (ok) {
+          EXCEL_DRAFTS = [];
+          renderExcelPreviewPanel();
+          const fInput = document.getElementById("imp-files");
+          if (fInput) fInput.value = "";
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     document.getElementById("form-upload-pdf").addEventListener("submit", async (e) => {
@@ -1455,28 +1868,29 @@
       if (!inputFiles.length) return;
 
       const btn = document.getElementById("btn-upload-pdf");
-      const apiKey = String(document.getElementById("pdf-gemini-key").value || "").trim();
-      if (apiKey) sessionStorage.setItem("sds_gemini_api_key", apiKey);
+      const { apiKey, selectedModel } = getGeminiConfig_();
 
       try {
         if (btn) btn.disabled = true;
-        showFlash("Mengekstrak dan menerjemahkan PDF SDS (Seksi 1 s/d 16) ke Bahasa Indonesia untuk preview...");
+        showFlash("Mengekstrak & memetakan PDF SDS ke struktur baris Excel (Seksi 1 s/d 16) untuk preview...");
 
         const drafts = await Promise.all(inputFiles.map(async (f) => {
-          const info = await parsePdfFileToTemplate_(f, apiKey);
+          const info = await parsePdfFileToTemplate_(f, apiKey, selectedModel);
+          const cleanRow = buildSdsRowTemplate_(info.parsed, f.name);
           return {
             filename: f.name,
             mime: f.type || "application/pdf",
             base64: await fileToBase64(f),
             sourceMode: info.sourceMode,
             parsed: info.parsed,
+            rows: [cleanRow],
             detectedSections: info.detectedSections
           };
         }));
 
         PDF_DRAFTS = drafts;
         renderPdfPreviewPanel();
-        showFlash(`Preview siap (${drafts.length} file — Seksi 1 s/d 16). Silakan edit field bila perlu lalu klik "Simpan ke Database".`);
+        showFlash(`Preview PDF siap (${drafts.length} file — format 16 Seksi seperti Excel). Bisa diunduh ke .xlsx, diedit, lalu disimpan (Data & PDF).`);
       } catch (err) {
         showFlash("Gagal memproses PDF: " + ((err && err.message) || "Unknown error"));
       } finally {
@@ -1494,33 +1908,57 @@
       if (!inputFiles.length) return;
 
       const btn = document.getElementById("btn-import-excel");
+      const { apiKey, selectedModel } = getGeminiConfig_();
+
       try {
         if (btn) btn.disabled = true;
-        const encoded = await Promise.all(inputFiles.map(async (f) => ({
-          filename: f.name,
-          mime: f.type || "application/octet-stream",
-          base64: await fileToBase64(f),
-          rows: await parseExcelFileToRows(f)
-        })));
+        showFlash("Mengekstrak & memetakan Excel ke 16 Seksi SDS & Simbol GHS untuk preview...");
 
-        const res = await callApi("import_excel", {
-          files: encoded,
-          divisi_id: document.getElementById("imp-divisi").value,
-          departemen_id: document.getElementById("imp-departemen").value,
-          plant_id: document.getElementById("imp-plant").value,
-          gedung_id: document.getElementById("imp-gedung").value,
-          line_id: document.getElementById("imp-line").value,
-          lokasi_id: document.getElementById("imp-lokasi").value
-        }, "POST");
-        if (res && res.message) showFlash(res.message);
-        if (res && res.ok) {
-          e.target.reset();
-          setupAllCascades(MASTERS);
-          recCurrentPage = 1;
-          await loadBootstrap();
+        const builtDrafts = [];
+        for (let i = 0; i < inputFiles.length; i++) {
+          const f = inputFiles[i];
+          const b64 = await fileToBase64(f);
+          const dispIds = await extractDispimgIdsFromExcel_(f);
+          const fallbackName = f.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim() || "Bahan SDS";
+          let rows = [];
+          let sourceMode = "Parser Lokal Excel (16 Seksi)";
+
+          if (apiKey) {
+            try {
+              const excelDump = await extractExcelDumpForGemini_(f);
+              const gemOut = await mapExcelWithGemini_(excelDump, fallbackName, apiKey, selectedModel, dispIds);
+              rows = gemOut.rows;
+              sourceMode = `Gemini AI (${gemOut.modelName} — 16 Seksi)`;
+            } catch (gemErr) {
+              const localRows = await parseExcelFileToRows(f);
+              rows = localRows.map((r) => buildSdsRowTemplate_(r, fallbackName));
+              sourceMode = "Fallback Parser Lokal (16 Seksi)";
+              showFlash("Gemini API gagal (" + ((gemErr && gemErr.message) || "Error") + ") — memakai parser lokal.");
+            }
+          } else {
+            const localRows = await parseExcelFileToRows(f);
+            rows = localRows.map((r) => buildSdsRowTemplate_(r, fallbackName));
+          }
+
+          const fileKey = `${f.name}__${i}`;
+          rows.forEach((row) => {
+            builtDrafts.push({
+              fileKey,
+              filename: f.name,
+              fallbackName,
+              mime: f.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              base64: b64,
+              sourceMode,
+              row: buildSdsRowTemplate_(row, fallbackName)
+            });
+          });
         }
+
+        EXCEL_DRAFTS = builtDrafts;
+        renderExcelPreviewPanel();
+        showFlash(`Preview Excel siap (${builtDrafts.length} item — Seksi 1 s/d 16). Periksa lalu klik "Simpan Semua ke Database".`);
       } catch (err) {
-        showFlash("Gagal mengimpor Excel: " + ((err && err.message) || "Unknown error"));
+        showFlash("Gagal memproses Excel: " + ((err && err.message) || "Unknown error"));
       } finally {
         if (btn) btn.disabled = false;
       }
