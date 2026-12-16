@@ -568,7 +568,8 @@
         });
       });
 
-      if (!matched.length) {
+      // Pilihan manual dari menu Edit/preview: jangan tebak simbol dari teks
+      if (!matched.length && String(obj.ghs_manual) !== "1") {
         const hay = [
           obj.dispimg_ids, obj.kata_sinyal, obj.pernyataan_bahaya,
           obj.seksi_3_komposisi, obj.seksi_12_ekologi, obj.seksi_16_lainnya
