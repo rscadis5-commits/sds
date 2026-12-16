@@ -201,7 +201,6 @@
       return elapsed;
     }
 
-    // pct: angka 0-100 = progres pasti, null = progres berjalan (indeterminate)
     function showProgress(msg, pct = null, title = "Sedang memproses...") {
       const e = pgEls_();
       if (!e.overlay) return;
@@ -228,7 +227,6 @@
 
     function showFlash(msg, forceErr = null) {
       const text = String(msg == null ? "" : msg);
-      // Pesan yang berakhiran "..." dianggap proses berjalan -> popup progres
       if (/\.\.\.\s*$/.test(text)) {
         showProgress(text, null);
         return;
@@ -253,7 +251,6 @@
       const closeBtn = document.getElementById("pg-close");
       if (closeBtn) closeBtn.focus();
 
-      // Auto tutup hanya untuk pesan sukses; pesan error tetap tampil sampai ditutup manual
       pgClearTimer_();
       if (!isErr) {
         let left = PG_AUTO_CLOSE_SEC;
@@ -278,25 +275,269 @@
       if (ev.key === "Escape" && !pgBusy) hideFlash();
     });
 
-    // Jalankan aksi singkat dengan popup progres (beri waktu browser menggambar popup dulu)
-    async function withBusy_(title, msg, fn) {
-      showProgress(msg, null, title);
-      await new Promise((r) => setTimeout(r, 60));
-      try {
-        await fn();
-      } catch (err) {
-        showFlash("Gagal: " + ((err && err.message) || "Unknown error"));
-        return;
-      }
-      if (pgBusy) hideFlash();
-    }
-
     function isTrue(v) {
       if (v === undefined || v === null || String(v).trim() === "") return true;
       return v === true || String(v).toLowerCase() === "true" || String(v) === "1";
     }
 
+    // ===== NORMALISASI & CASCADE MASTER (ORG & FASILITAS/LOKASI) =====
+    function normalizeMasters_(raw) {
+      const m = raw || {};
+      const pickArr = (...keys) => {
+        for (const k of keys) {
+          if (Array.isArray(m[k])) return m[k];
+        }
+        return [];
+      };
+      const strVal = (it, ...keys) => {
+        for (const k of keys) {
+          if (it && it[k] != null && String(it[k]).trim() !== "") {
+            return String(it[k]).trim();
+          }
+        }
+        return "";
+      };
+      const mapItem = (it, labelKeys, parentKeys) => {
+        if (!it || typeof it !== "object") return null;
+        const id = strVal(it, "id", "kode", "code", "value");
+        if (!id) return null;
+        const label = strVal(it, ...labelKeys) || id;
+        const parentId = strVal(it, ...parentKeys);
+        return {
+          id,
+          label,
+          parent_id: parentId,
+          is_active: it.is_active,
+          divisi_id: strVal(it, "divisi_id", "division_id"),
+          departemen_id: strVal(it, "departemen_id", "department_id"),
+          plant_id: strVal(it, "plant_id", "plant"),
+          gedung_id: strVal(it, "gedung_id", "building_id", "gedung", "building"),
+          line_id: strVal(it, "line_id", "line")
+        };
+      };
+
+      const divisi = pickArr("divisi", "divisions", "master_divisi")
+        .map((x) => mapItem(x, ["nama_divisi", "nama", "name", "label"], []))
+        .filter(Boolean);
+      const departemen = pickArr("departemen", "departments", "master_departemen")
+        .map((x) => mapItem(x, ["nama_departemen", "nama", "name", "label"], ["divisi_id", "division_id", "parent_id"]))
+        .filter(Boolean);
+      const plant = pickArr("plant", "plants", "master_plant")
+        .map((x) => mapItem(x, ["nama_plant", "nama", "name", "label"], ["divisi_id", "parent_id"]))
+        .filter(Boolean);
+      const gedung = pickArr("gedung", "buildings", "building", "master_gedung")
+        .map((x) => mapItem(x, ["nama_gedung", "nama_building", "nama", "name", "label"], ["plant_id", "building_id", "parent_id"]))
+        .filter(Boolean);
+      const line = pickArr("line", "lines", "master_line")
+        .map((x) => mapItem(x, ["nama_line", "nama", "name", "label"], ["gedung_id", "building_id", "plant_id", "parent_id"]))
+        .filter(Boolean);
+      const lokasi = pickArr("lokasi", "locations", "location", "master_lokasi", "area")
+        .map((x) => mapItem(x, ["nama_lokasi", "nama_location", "nama", "name", "label"], ["line_id", "gedung_id", "building_id", "plant_id", "parent_id"]))
+        .filter(Boolean);
+
+      return { divisi, departemen, plant, gedung, line, lokasi };
+    }
+
+    function populateCascade_(parentEl, targetEl, placeholder, items, allowUnfilteredWhenNoParent = true) {
+      if (!targetEl) return;
+      const prevVal = targetEl.value;
+      const parentVal = parentEl ? String(parentEl.value || "").trim() : "";
+      const list = Array.isArray(items) ? items : [];
+
+      const filtered = parentVal
+        ? list.filter((it) => {
+            const pid = String(it.parent_id || it.divisi_id || it.plant_id || it.gedung_id || "").trim();
+            return !pid || pid === parentVal;
+          })
+        : (allowUnfilteredWhenNoParent ? list : []);
+
+      targetEl.innerHTML =
+        `<option value="">${escapeHtml(placeholder)}</option>` +
+        filtered
+          .map((it) => `<option value="${escapeHtml(it.id)}">${escapeHtml(it.label)}</option>`)
+          .join("");
+
+      if (prevVal && filtered.some((it) => String(it.id) === String(prevVal))) {
+        targetEl.value = prevVal;
+      } else {
+        targetEl.value = "";
+      }
+    }
+
+    function bindFacilityCascade_(pltEl, gdgEl, lnEl, lokEl, masters, prefix = "-- ", initial = {}) {
+      if (!pltEl) return;
+      const norm = normalizeMasters_(masters);
+      const activePlts = (norm.plant || []).filter((p) => isTrue(p.is_active));
+      const activeGdgs = (norm.gedung || []).filter((g) => isTrue(g.is_active));
+      const activeLines = (norm.line || []).filter((ln) => isTrue(ln.is_active));
+      const activeLocs = (norm.lokasi || []).filter((l) => isTrue(l.is_active));
+
+      pltEl.innerHTML =
+        `<option value="">${escapeHtml(prefix)}Plant</option>` +
+        activePlts
+          .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+          .join("");
+
+      if (initial.plant_id != null && String(initial.plant_id).trim() !== "") {
+        pltEl.value = String(initial.plant_id).trim();
+      }
+
+      const getGedungIdsForPlant = (pltId) => {
+        if (!pltId) return new Set();
+        return new Set(
+          activeGdgs
+            .filter((g) => String(g.plant_id || g.parent_id || "").trim() === pltId)
+            .map((g) => String(g.id))
+        );
+      };
+
+      const getLineIdsForScope = (pltId, gdgId) => {
+        const gdgSet = getGedungIdsForPlant(pltId);
+        return new Set(
+          activeLines
+            .filter((l) => {
+              const lGdg = String(l.gedung_id || "").trim();
+              const lPlt = String(l.plant_id || "").trim();
+              const lPid = String(l.parent_id || "").trim();
+              if (gdgId) {
+                return lGdg === gdgId || lPid === gdgId;
+              }
+              if (pltId) {
+                return lPlt === pltId || lPid === pltId || (lGdg && gdgSet.has(lGdg)) || (lPid && gdgSet.has(lPid));
+              }
+              return true;
+            })
+            .map((l) => String(l.id))
+        );
+      };
+
+      let pendingGdg = initial.gedung_id != null ? String(initial.gedung_id).trim() : null;
+      let pendingLn = initial.line_id != null ? String(initial.line_id).trim() : null;
+      let pendingLok = initial.lokasi_id != null ? String(initial.lokasi_id).trim() : null;
+
+      const syncGedung = () => {
+        const pltId = String(pltEl.value || "").trim();
+        const prevGdg = pendingGdg !== null ? pendingGdg : (gdgEl ? gdgEl.value : "");
+        pendingGdg = null;
+
+        if (gdgEl) {
+          const filteredGdg = pltId
+            ? activeGdgs.filter((g) => {
+                const gPlt = String(g.plant_id || g.parent_id || "").trim();
+                return !gPlt || gPlt === pltId;
+              })
+            : activeGdgs;
+
+          gdgEl.innerHTML =
+            `<option value="">${escapeHtml(prefix)}Gedung</option>` +
+            filteredGdg
+              .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.label)}</option>`)
+              .join("");
+
+          if (prevGdg && filteredGdg.some((g) => String(g.id) === String(prevGdg))) {
+            gdgEl.value = prevGdg;
+          } else {
+            gdgEl.value = "";
+          }
+        }
+        syncLine();
+      };
+
+      const syncLine = () => {
+        const pltId = String(pltEl.value || "").trim();
+        const gdgId = gdgEl ? String(gdgEl.value || "").trim() : "";
+        const prevLn = pendingLn !== null ? pendingLn : (lnEl ? lnEl.value : "");
+        pendingLn = null;
+
+        if (lnEl) {
+          const validLineIds = getLineIdsForScope(pltId, gdgId);
+          const filteredLn = (pltId || gdgId)
+            ? activeLines.filter((l) => validLineIds.has(String(l.id)))
+            : activeLines;
+
+          lnEl.innerHTML =
+            `<option value="">${escapeHtml(prefix)}Line</option>` +
+            filteredLn
+              .map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.label)}</option>`)
+              .join("");
+
+          if (prevLn && filteredLn.some((l) => String(l.id) === String(prevLn))) {
+            lnEl.value = prevLn;
+          } else {
+            lnEl.value = "";
+          }
+        }
+        syncLokasi();
+      };
+
+      const syncLokasi = () => {
+        if (!lokEl) return;
+        const pltId = String(pltEl.value || "").trim();
+        const gdgId = gdgEl ? String(gdgEl.value || "").trim() : "";
+        const lnId = lnEl ? String(lnEl.value || "").trim() : "";
+        const prevLok = pendingLok !== null ? pendingLok : lokEl.value;
+        pendingLok = null;
+
+        let filteredLok = activeLocs;
+        if (lnId || gdgId || pltId) {
+          const gdgSet = getGedungIdsForPlant(pltId);
+          const lineSet = getLineIdsForScope(pltId, gdgId);
+
+          filteredLok = activeLocs.filter((x) => {
+            const xLine = String(x.line_id || "").trim();
+            const xGdg = String(x.gedung_id || "").trim();
+            const xPlt = String(x.plant_id || "").trim();
+            const xPid = String(x.parent_id || "").trim();
+
+            if (lnId) {
+              return xLine === lnId || xPid === lnId;
+            }
+            if (gdgId) {
+              return (
+                xGdg === gdgId ||
+                xPid === gdgId ||
+                (xLine && lineSet.has(xLine)) ||
+                (xPid && lineSet.has(xPid))
+              );
+            }
+            if (pltId) {
+              return (
+                xPlt === pltId ||
+                xPid === pltId ||
+                (xGdg && gdgSet.has(xGdg)) ||
+                (xPid && gdgSet.has(xPid)) ||
+                (xLine && lineSet.has(xLine)) ||
+                (xPid && lineSet.has(xPid))
+              );
+            }
+            return true;
+          });
+        }
+
+        lokEl.innerHTML =
+          `<option value="">${escapeHtml(prefix)}Lokasi</option>` +
+          filteredLok
+            .map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.label)}</option>`)
+            .join("");
+
+        if (prevLok && filteredLok.some((l) => String(l.id) === String(prevLok))) {
+          lokEl.value = prevLok;
+        } else {
+          lokEl.value = "";
+        }
+      };
+
+      pltEl.onchange = syncGedung;
+      if (gdgEl) gdgEl.onchange = syncLine;
+      if (lnEl) lnEl.onchange = syncLokasi;
+
+      syncGedung();
+    }
+
     function initCreateCascade() {
+      const norm = normalizeMasters_(MASTERS);
+      MASTERS = norm;
+
       const dEl = document.getElementById("usr-divisi");
       const depEl = document.getElementById("usr-departemen");
       const pEl = document.getElementById("usr-plant");
@@ -304,33 +545,23 @@
       const lnEl = document.getElementById("usr-line");
       const lEl = document.getElementById("usr-lokasi");
 
-      const activeDivs = (MASTERS.divisi || []).filter((d) => isTrue(d.is_active));
-      const activeDeps = (MASTERS.departemen || []).filter((d) => isTrue(d.is_active));
-      const activePlts = (MASTERS.plant || []).filter((p) => isTrue(p.is_active));
-      const activeGdgs = (MASTERS.gedung || []).filter((g) => isTrue(g.is_active));
-      const activeLines = (MASTERS.line || []).filter((ln) => isTrue(ln.is_active));
-      const activeLocs = (MASTERS.lokasi || []).filter((l) => isTrue(l.is_active));
+      const activeDivs = (norm.divisi || []).filter((d) => isTrue(d.is_active));
+      const activeDeps = (norm.departemen || []).filter((d) => isTrue(d.is_active));
 
-      dEl.innerHTML = `<option value="">-- Divisi --</option>` + activeDivs.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_divisi)}</option>`).join("");
-      const allDeps = activeDeps.map((x) => ({ id: x.id, label: x.nama_departemen, parent_id: x.divisi_id }));
-      dEl.onchange = () => populateCascade(dEl, depEl, "-- Departemen --", allDeps);
-      populateCascade(dEl, depEl, "-- Departemen --", allDeps);
+      dEl.innerHTML = `<option value="">-- Divisi --</option>` + activeDivs.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.label)}</option>`).join("");
+      const allDeps = activeDeps.map((x) => ({ id: x.id, label: x.label, parent_id: x.divisi_id || x.parent_id }));
+      dEl.onchange = () => populateCascade_(dEl, depEl, "-- Departemen --", allDeps);
+      populateCascade_(dEl, depEl, "-- Departemen --", allDeps);
 
-      bindFacilityCascade(pEl, gEl, lnEl, lEl, {
-        plant: activePlts,
-        gedung: activeGdgs,
-        line: activeLines,
-        lokasi: activeLocs
-      }, "-- ");
+      bindFacilityCascade_(pEl, gEl, lnEl, lEl, norm, "-- ");
     }
 
     function renderUsersTable(users) {
-      const activeDivs = (MASTERS.divisi || []).filter((d) => isTrue(d.is_active));
-      const activeDeps = (MASTERS.departemen || []).filter((d) => isTrue(d.is_active));
-      const activePlts = (MASTERS.plant || []).filter((p) => isTrue(p.is_active));
-      const activeGdgs = (MASTERS.gedung || []).filter((g) => isTrue(g.is_active));
-      const activeLines = (MASTERS.line || []).filter((ln) => isTrue(ln.is_active));
-      const activeLocs = (MASTERS.lokasi || []).filter((l) => isTrue(l.is_active));
+      const norm = normalizeMasters_(MASTERS);
+      MASTERS = norm;
+
+      const activeDivs = (norm.divisi || []).filter((d) => isTrue(d.is_active));
+      const activeDeps = (norm.departemen || []).filter((d) => isTrue(d.is_active));
 
       const totalItems = (users || []).length;
       const totalPages = Math.max(1, Math.ceil(totalItems / usersPageSize));
@@ -370,28 +601,16 @@
                 </select>` : `<input type="hidden" id="u-role-${u.id}" value="${escapeHtml(u.role)}" />`}
               <select id="u-div-${u.id}">
                 <option value="">-- Divisi --</option>
-                ${activeDivs.map((d) => `<option value="${d.id}" ${String(u.divisi_id) === String(d.id) ? "selected" : ""}>${escapeHtml(d.nama_divisi)}</option>`).join("")}
+                ${activeDivs.map((d) => `<option value="${escapeHtml(d.id)}" ${String(u.divisi_id) === String(d.id) ? "selected" : ""}>${escapeHtml(d.label)}</option>`).join("")}
               </select>
               <select id="u-dep-${u.id}">
                 <option value="">-- Dept --</option>
-                ${activeDeps.map((dep) => `<option value="${dep.id}" ${String(u.departemen_id) === String(dep.id) ? "selected" : ""}>${escapeHtml(dep.nama_departemen)}</option>`).join("")}
+                ${activeDeps.map((dep) => `<option value="${escapeHtml(dep.id)}" ${String(u.departemen_id) === String(dep.id) ? "selected" : ""}>${escapeHtml(dep.label)}</option>`).join("")}
               </select>
-              <select id="u-plt-${u.id}">
-                <option value="">-- Plant --</option>
-                ${activePlts.map((p) => `<option value="${p.id}" ${String(u.plant_id) === String(p.id) ? "selected" : ""}>${escapeHtml(p.nama_plant)}</option>`).join("")}
-              </select>
-              <select id="u-gdg-${u.id}">
-                <option value="">-- Gedung --</option>
-                ${activeGdgs.map((g) => `<option value="${g.id}" ${String(u.gedung_id) === String(g.id) ? "selected" : ""}>${escapeHtml(g.nama_gedung)}</option>`).join("")}
-              </select>
-              <select id="u-ln-${u.id}">
-                <option value="">-- Line --</option>
-                ${activeLines.map((ln) => `<option value="${ln.id}" ${String(u.line_id) === String(ln.id) ? "selected" : ""}>${escapeHtml(ln.nama_line)}</option>`).join("")}
-              </select>
-              <select id="u-loc-${u.id}">
-                <option value="">-- Lokasi --</option>
-                ${activeLocs.map((l) => `<option value="${l.id}" ${String(u.lokasi_id) === String(l.id) ? "selected" : ""}>${escapeHtml(l.nama_lokasi)}</option>`).join("")}
-              </select>
+              <select id="u-plt-${u.id}"></select>
+              <select id="u-gdg-${u.id}"></select>
+              <select id="u-ln-${u.id}"></select>
+              <select id="u-loc-${u.id}"></select>
               <input type="password" id="u-pw-${u.id}" placeholder="Password baru (opsional)" style="width:130px;" />
               <button type="button" class="btn" onclick="updateUser(${u.id})">Update</button>
             </div>`
@@ -404,7 +623,7 @@
         const facSummary = [u.nama_plant, u.nama_gedung, u.nama_line, u.nama_lokasi].filter((x) => x && x !== "-").join(" / ") || "-";
         return `
           <tr>
-            <td>${u.id}</td>
+            <td>${escapeHtml(u.id)}</td>
             <td><strong>${escapeHtml(u.nik)}</strong></td>
             <td>${escapeHtml(u.name)}</td>
             <td>${escapeHtml(u.role)}</td>
@@ -414,6 +633,35 @@
             <td>${deleteCell}</td>
           </tr>`;
       }).join("");
+
+      pageUsers.forEach((u) => {
+        if (!u.can_update) return;
+        const rowDivEl = document.getElementById("u-div-" + u.id);
+        const rowDepEl = document.getElementById("u-dep-" + u.id);
+        if (rowDivEl && rowDepEl) {
+          const allDeps = activeDeps.map((x) => ({ id: x.id, label: x.label, parent_id: x.divisi_id || x.parent_id }));
+          rowDivEl.onchange = () => populateCascade_(rowDivEl, rowDepEl, "-- Dept --", allDeps);
+          populateCascade_(rowDivEl, rowDepEl, "-- Dept --", allDeps);
+          if (u.departemen_id != null && Array.from(rowDepEl.options).some((o) => String(o.value) === String(u.departemen_id))) {
+            rowDepEl.value = String(u.departemen_id);
+          }
+        }
+
+        bindFacilityCascade_(
+          document.getElementById("u-plt-" + u.id),
+          document.getElementById("u-gdg-" + u.id),
+          document.getElementById("u-ln-" + u.id),
+          document.getElementById("u-loc-" + u.id),
+          norm,
+          "-- ",
+          {
+            plant_id: u.plant_id,
+            gedung_id: u.gedung_id,
+            line_id: u.line_id,
+            lokasi_id: u.lokasi_id
+          }
+        );
+      });
     }
 
     function goToUsersPage(page) {
@@ -428,7 +676,6 @@
       renderUsersTable(USERS);
     }
 
-    // silent = true: tanpa popup (dipakai setelah simpan/hapus yang sudah menampilkan popup sendiri)
     async function loadUsers(silent = false) {
       if (silent !== true) showProgress("Mengambil data user dari database", null, "Memuat Data User");
       try {
@@ -452,6 +699,9 @@
         return false;
       }
       MASTERS = res.masters || MASTERS;
+      if (typeof setCachedMasters === "function" && res.masters) {
+        setCachedMasters(res.masters);
+      }
       USERS = res.users || [];
       initCreateCascade();
       renderUsersTable(USERS);
@@ -531,6 +781,7 @@
       }
       if (res.ok) {
         e.target.reset();
+        initCreateCascade();
         usersCurrentPage = 1;
         showProgress("Memuat ulang daftar user", null, "Menambah User");
         await loadUsers(true);
