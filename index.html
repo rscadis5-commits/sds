@@ -66,6 +66,30 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
+    /* ===== POPUP PROGRES (pengganti banner teks) ===== */
+    .pg-overlay { position: fixed; inset: 0; background: rgba(12, 74, 110, 0.45); z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .pg-overlay.show { display: flex; }
+    .pg-modal { background: #ffffff; border: 1px solid #bae6fd; border-radius: 12px; width: min(480px, 100%); max-height: 85vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 50px rgba(3, 105, 161, 0.25); }
+    .pg-head { display: flex; align-items: center; gap: 12px; }
+    .pg-title { font-size: 15px; font-weight: 700; color: #0369a1; }
+    .pg-spinner { width: 22px; height: 22px; flex: 0 0 22px; border: 3px solid #bae6fd; border-top-color: #0284c7; border-radius: 50%; animation: pg-spin 0.8s linear infinite; }
+    .pg-icon { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+    .pg-icon.ok { background: #16a34a; }
+    .pg-icon.err { background: #dc2626; }
+    .pg-msg { margin-top: 12px; font-size: 13px; line-height: 1.5; color: #0c4a6e; word-break: break-word; }
+    .pg-bar { height: 10px; background: #e0f2fe; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+    .pg-fill { height: 100%; width: 0; background: #0284c7; border-radius: 99px; transition: width 0.3s ease, background 0.3s; }
+    .pg-fill.busy { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%); background-size: 20px 20px; animation: pg-stripe 0.8s linear infinite; }
+    .pg-fill.indeterminate { width: 40% !important; animation: pg-slide 1.2s ease-in-out infinite, pg-stripe 0.8s linear infinite; }
+    .pg-fill.ok { background: #16a34a; }
+    .pg-fill.err { background: #dc2626; }
+    .pg-pct { margin-top: 6px; font-size: 11px; font-weight: 700; color: #0284c7; text-align: right; min-height: 14px; }
+    .pg-notes { margin-top: 8px; padding: 8px 10px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; font-size: 12px; color: #9a3412; display: none; }
+    .pg-notes div + div { margin-top: 4px; }
+    .pg-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+    @keyframes pg-spin { to { transform: rotate(360deg); } }
+    @keyframes pg-stripe { to { background-position: 20px 0; } }
+    @keyframes pg-slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
     .preview-box { border: 1px solid #bae6fd; background: #f8fcff; border-radius: 8px; padding: 14px; margin-top: 12px; }
     .preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
     .preview-textarea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -139,90 +163,8 @@
       font-weight: 600;
       color: #7c2d12;
     }
-
-    /* POPUP PROGRESS MODAL */
-    .progress-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 3000;
-      background: rgba(12, 74, 110, 0.45);
-      backdrop-filter: blur(2px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .progress-modal-backdrop.show {
-      display: flex;
-    }
-    .progress-modal-card {
-      width: 100%;
-      max-width: 440px;
-      background: #ffffff;
-      border: 1px solid #7dd3fc;
-      border-radius: 10px;
-      padding: 18px 20px;
-      box-shadow: 0 14px 36px rgba(12, 74, 110, 0.22);
-      color: #0c4a6e;
-    }
-    .progress-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .progress-modal-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #0369a1;
-      margin: 0;
-    }
-    .progress-pct {
-      font-size: 13px;
-      font-weight: 800;
-      color: #0284c7;
-      white-space: nowrap;
-    }
-    .progress-track {
-      width: 100%;
-      height: 10px;
-      background: #e0f2fe;
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 10px 0;
-      border: 1px solid #bae6fd;
-    }
-    .progress-bar-fill {
-      height: 100%;
-      width: 25%;
-      background: linear-gradient(90deg, #0284c7, #16a34a);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-    .progress-bar-fill.indeterminate {
-      width: 40%;
-      animation: progressSlide 1.15s infinite ease-in-out;
-    }
-    @keyframes progressSlide {
-      0% { transform: translateX(-100%); }
-      50% { transform: translateX(125%); }
-      100% { transform: translateX(-100%); }
-    }
-    .progress-message {
-      font-size: 13px;
-      line-height: 1.45;
-      color: #0c4a6e;
-      word-break: break-word;
-    }
-    .progress-modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 14px;
-    }
-
     @media print {
-      .topbar, .no-print, .progress-modal-backdrop { display: none !important; }
+      .topbar, .no-print { display: none !important; }
       body { background: #fff; }
       .card { border: 0; padding: 0; }
     }
@@ -231,24 +173,26 @@
 <body>
   <div id="topbar-mount"></div>
 
-  <!-- POPUP PROGRESS MODAL -->
-  <div id="progress-modal" class="progress-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
-    <div class="progress-modal-card">
-      <div class="progress-modal-header">
-        <h4 id="progress-modal-title" class="progress-modal-title">Memproses...</h4>
-        <span id="progress-modal-pct" class="progress-pct"></span>
+  <!-- POPUP PROGRES -->
+  <div id="pg-overlay" class="pg-overlay no-print" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="pg-title">
+    <div class="pg-modal">
+      <div class="pg-head">
+        <div id="pg-spinner" class="pg-spinner"></div>
+        <div id="pg-icon" class="pg-icon"></div>
+        <div id="pg-title" class="pg-title">Memproses...</div>
       </div>
-      <div class="progress-track">
-        <div id="progress-modal-bar" class="progress-bar-fill indeterminate"></div>
-      </div>
-      <div id="progress-modal-message" class="progress-message">Mohon tunggu sebentar...</div>
-      <div id="progress-modal-footer" class="progress-modal-footer" style="display:none;">
-        <button type="button" id="btn-progress-close" class="btn" onclick="hideFlash()">Tutup</button>
+      <div id="pg-msg" class="pg-msg"></div>
+      <div class="pg-bar"><div id="pg-fill" class="pg-fill"></div></div>
+      <div id="pg-pct" class="pg-pct"></div>
+      <div id="pg-notes" class="pg-notes"></div>
+      <div id="pg-actions" class="pg-actions">
+        <button type="button" id="pg-close" class="btn" onclick="hideFlash()">Tutup</button>
       </div>
     </div>
   </div>
 
   <main class="container">
+
     <!-- 1. UPLOAD PDF & IMPORT EXCEL (KHUSUS ADMIN) -->
     <div id="card-upload-import" class="card no-print">
       <h3 style="margin-top:0;">Upload PDF SDS / Import Excel SDS</h3>
@@ -393,88 +337,6 @@
     let recCurrentPage = 1;
     let PDF_DRAFTS = [];
     let EXCEL_DRAFTS = [];
-
-    // --- POPUP PROGRESS HELPER ---
-    let progressAutoCloseTimer_ = null;
-
-    function openProgressPopup(msg, opts = {}) {
-      if (progressAutoCloseTimer_) {
-        clearTimeout(progressAutoCloseTimer_);
-        progressAutoCloseTimer_ = null;
-      }
-      const modal = document.getElementById("progress-modal");
-      const titleEl = document.getElementById("progress-modal-title");
-      const pctEl = document.getElementById("progress-modal-pct");
-      const barEl = document.getElementById("progress-modal-bar");
-      const msgEl = document.getElementById("progress-modal-message");
-      const footerEl = document.getElementById("progress-modal-footer");
-      if (!modal) return;
-
-      const isDone = Boolean(opts.done);
-      const pct = typeof opts.percent === "number" ? Math.max(0, Math.min(100, opts.percent)) : null;
-
-      if (titleEl) titleEl.textContent = opts.title || (isDone ? "Informasi" : "Sedang Memproses...");
-      if (msgEl) msgEl.textContent = String(msg || "");
-      if (pctEl) {
-        pctEl.textContent = pct !== null ? `${Math.round(pct)}%` : (isDone ? "Selesai" : "Proses...");
-      }
-      if (barEl) {
-        if (pct !== null) {
-          barEl.classList.remove("indeterminate");
-          barEl.style.width = `${Math.round(pct)}%`;
-        } else if (isDone) {
-          barEl.classList.remove("indeterminate");
-          barEl.style.width = "100%";
-        } else {
-          barEl.classList.add("indeterminate");
-          barEl.style.width = "40%";
-        }
-      }
-      if (footerEl) {
-        footerEl.style.display = isDone ? "flex" : "none";
-      }
-
-      modal.classList.add("show");
-
-      if (isDone && opts.autoCloseMs && opts.autoCloseMs > 0) {
-        progressAutoCloseTimer_ = setTimeout(() => {
-          hideFlash();
-        }, opts.autoCloseMs);
-      }
-    }
-
-    function showFlash(msg) {
-      const text = String(msg || "").trim();
-      if (!text) return;
-      const isInProgress = /^(sedang|mengekstrak|memproses|membuat)/i.test(text);
-      openProgressPopup(text, {
-        title: isInProgress ? "Sedang Memproses..." : "Status Proses",
-        done: !isInProgress,
-        autoCloseMs: isInProgress ? 0 : 2600
-      });
-    }
-
-    function hideFlash() {
-      if (progressAutoCloseTimer_) {
-        clearTimeout(progressAutoCloseTimer_);
-        progressAutoCloseTimer_ = null;
-      }
-      const modal = document.getElementById("progress-modal");
-      if (modal) modal.classList.remove("show");
-    }
-
-    document.addEventListener("click", (ev) => {
-      const target = ev.target && ev.target.closest ? ev.target.closest("button, a.btn") : null;
-      if (!target || target.disabled) return;
-      if (target.id === "btn-progress-close" || target.closest("#progress-modal")) return;
-      const label = (target.textContent || target.getAttribute("title") || "Tombol").replace(/\s+/g, " ").trim();
-      if (target.tagName === "A" && target.getAttribute("href")) {
-        openProgressPopup(`Membuka halaman: ${label}...`, {
-          title: "Navigasi",
-          done: false
-        });
-      }
-    });
 
     const DEFAULT_GHS_MASTER = [
       { kode_ghs: "GHS01", nama_simbol: "Eksplosif", dispimg_id: "ID_C615407AA6084C0AB9A8D749DA342CB9", keywords: "eksplosif, explosive, mudah meledak, meledak" },
@@ -759,6 +621,97 @@
       uploadCard.style.display = isAdminRole() ? "" : "none";
     }
 
+    // ===== POPUP PROGRES (pengganti banner teks) =====
+    let pgBusy = false;
+
+    function pgEls_() {
+      return {
+        overlay: document.getElementById("pg-overlay"),
+        spinner: document.getElementById("pg-spinner"),
+        icon: document.getElementById("pg-icon"),
+        title: document.getElementById("pg-title"),
+        msg: document.getElementById("pg-msg"),
+        fill: document.getElementById("pg-fill"),
+        pct: document.getElementById("pg-pct"),
+        notes: document.getElementById("pg-notes"),
+        actions: document.getElementById("pg-actions")
+      };
+    }
+
+    // pct: angka 0-100 = progres pasti, null = progres berjalan (indeterminate)
+    function showProgress(msg, pct = null, title = "Sedang memproses...") {
+      const e = pgEls_();
+      if (!e.overlay) return;
+      if (!pgBusy) {
+        e.notes.innerHTML = "";
+        e.notes.style.display = "none";
+      }
+      pgBusy = true;
+      e.title.textContent = title;
+      e.msg.textContent = msg;
+      e.spinner.style.display = "block";
+      e.icon.style.display = "none";
+      e.actions.style.display = "none";
+      e.fill.className = "pg-fill busy";
+      if (pct === null || pct === undefined || isNaN(pct)) {
+        e.fill.classList.add("indeterminate");
+        e.fill.style.width = "";
+        e.pct.textContent = "";
+      } else {
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        e.fill.style.width = p + "%";
+        e.pct.textContent = p + "%";
+      }
+      e.overlay.classList.add("show");
+    }
+
+    // Catatan/peringatan non-fatal yang tampil di dalam popup saat proses masih berjalan
+    function addProgressNote(msg) {
+      const e = pgEls_();
+      if (!e.overlay) return;
+      if (!pgBusy) { showFlash(msg); return; }
+      const d = document.createElement("div");
+      d.textContent = msg;
+      e.notes.appendChild(d);
+      e.notes.style.display = "block";
+    }
+
+    function showFlash(msg) {
+      const text = String(msg == null ? "" : msg);
+      // Pesan yang berakhiran "..." dianggap proses berjalan -> popup progres
+      if (/\.\.\.\s*$/.test(text)) {
+        showProgress(text, null);
+        return;
+      }
+      const e = pgEls_();
+      if (!e.overlay) return;
+      const isErr = /gagal|ditolak|kesalahan|error|tidak ada baris|belum termuat|isi gemini/i.test(text);
+      pgBusy = false;
+      e.title.textContent = isErr ? "Terjadi Kendala" : "Selesai";
+      e.msg.textContent = text;
+      e.spinner.style.display = "none";
+      e.icon.style.display = "flex";
+      e.icon.className = "pg-icon " + (isErr ? "err" : "ok");
+      e.icon.textContent = isErr ? "!" : "✓";
+      e.fill.className = "pg-fill " + (isErr ? "err" : "ok");
+      e.fill.style.width = "100%";
+      e.pct.textContent = "";
+      e.actions.style.display = "flex";
+      e.overlay.classList.add("show");
+      const closeBtn = document.getElementById("pg-close");
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function hideFlash() {
+      const e = pgEls_();
+      pgBusy = false;
+      if (e.overlay) e.overlay.classList.remove("show");
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !pgBusy) hideFlash();
+    });
+
     function safeEscape(val) {
       if (typeof escapeHtml === "function") return escapeHtml(val);
       return String(val ?? "")
@@ -823,10 +776,8 @@
     }
 
     function goToRecPage(page) {
-      openProgressPopup(`Memuat halaman ${page} data SDS...`, { title: "Memuat Halaman", done: false });
       recCurrentPage = page;
       renderRecords();
-      hideFlash();
     }
 
     function changeRecPageSize(val) {
@@ -845,16 +796,8 @@
 
     async function loadBootstrap(extraParams = {}) {
       applyRoleVisibility();
-      openProgressPopup("Sedang memuat data SDS & master simbol GHS...", {
-        title: "Memuat Data SDS",
-        percent: 35
-      });
       try {
         const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
-        openProgressPopup("Menyusun tampilan tabel data SDS...", {
-          title: "Memuat Data SDS",
-          percent: 80
-        });
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
@@ -865,7 +808,6 @@
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
         renderRecords();
-        hideFlash();
       } catch (err) {
         showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
       }
@@ -894,10 +836,6 @@
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       const chunks = [];
       for (let p = 1; p <= pdf.numPages; p++) {
-        openProgressPopup(`Membaca halaman ${p} dari ${pdf.numPages} pada file "${file.name}"...`, {
-          title: "Ekstrak Teks PDF",
-          percent: Math.round((p / Math.max(1, pdf.numPages)) * 50)
-        });
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
         const line = content.items.map((it) => it.str || "").join(" ").replace(/\s+/g, " ").trim();
@@ -1162,10 +1100,9 @@
       return s;
     }
 
-    // --- ASLI DARI INDEX (80) ON GEM PDF.HTML ---
     async function callGeminiModel_(modelName, prompt, apiKey) {
       const endpoint =
-        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(modelName) +
         ":generateContent?key=" +
         encodeURIComponent(apiKey);
@@ -1196,7 +1133,7 @@
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const endpoint = "[https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=](https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=)" + encodeURIComponent(apiKey);
+      const endpoint = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=" + encodeURIComponent(apiKey);
       const resp = await fetch(endpoint);
       const data = await resp.json();
       if (!resp.ok || data.error) {
@@ -1335,7 +1272,6 @@
 
       return { parsed, usedModel: usedModel || preferredModel || "gemini" };
     }
-    // --- AKHIR BAGIAN ASLI ---
 
     async function translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel) {
       const prompt = [
@@ -1383,7 +1319,7 @@
           return { parsed: gemRes, detectedSections, sourceMode: `Terjemahan Gemini AI (${gemRes._geminiModel || "16 Seksi"})` };
         } catch (err) {
           const errMsg = (err && err.message) || "Error tidak diketahui";
-          showFlash("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia.");
+          addProgressNote("Gemini API gagal (" + errMsg + ") — memakai Kamus Lokal Bahasa Indonesia.");
         }
       }
       return {
@@ -1401,10 +1337,6 @@
     }
 
     function downloadRowsAsExcel_(rows, fileBaseName = "SDS_PDF_Extracted") {
-      openProgressPopup("Menyiapkan file Excel (.xlsx)...", {
-        title: "Export Excel",
-        percent: 50
-      });
       if (typeof XLSX === "undefined") {
         showFlash("Library XLSX belum termuat.");
         return;
@@ -1636,18 +1568,14 @@
     }
 
     function clearPdfPreviews() {
-      openProgressPopup("Menutup preview PDF...", { title: "Preview PDF", done: false });
       PDF_DRAFTS = [];
       renderPdfPreviewPanel();
-      hideFlash();
     }
 
     function removePdfDraft(idx) {
-      openProgressPopup("Menghapus item draft PDF...", { title: "Preview PDF", done: false });
       PDF_DRAFTS.forEach((_, i) => collectDraftFields_(i));
       PDF_DRAFTS.splice(idx, 1);
       renderPdfPreviewPanel();
-      hideFlash();
     }
 
     async function persistPdfDraftsToDb_(draftsToSave) {
@@ -1656,11 +1584,6 @@
         return false;
       }
       if (!draftsToSave.length) return false;
-
-      openProgressPopup(`Menyimpan ${draftsToSave.length} dokumen PDF & data ke database...`, {
-        title: "Simpan Data & PDF",
-        percent: 55
-      });
 
       const payloadFiles = draftsToSave.map((d) => {
         const cleanRow = buildSdsRowTemplate_(d.parsed, d.filename);
@@ -1674,17 +1597,23 @@
         };
       });
 
-      const res = await callApi("upload_pdf", {
-        files: payloadFiles
-      }, "POST");
+      showProgress(`Menyimpan ${draftsToSave.length} dokumen (data & PDF) ke database, mohon tunggu`, null, "Menyimpan Data SDS");
+      let res;
+      try {
+        res = await callApi("upload_pdf", {
+          files: payloadFiles
+        }, "POST");
+      } catch (err) {
+        showFlash("Gagal menyimpan PDF: " + ((err && err.message) || "Unknown error"));
+        return false;
+      }
 
+      if (res && res.message) showFlash(res.message); else hideFlash();
       if (res && res.ok) {
         recCurrentPage = 1;
         await loadBootstrap();
-        if (res.message) showFlash(res.message);
         return true;
       }
-      if (res && res.message) showFlash(res.message);
       return false;
     }
 
@@ -1695,10 +1624,7 @@
       if (!draft || !view) return;
       try {
         if (btn) { btn.disabled = true; btn.textContent = "Membuat PDF..."; }
-        openProgressPopup(`Membuat preview PDF template untuk "${draft.filename}"...`, {
-          title: "Preview PDF Template",
-          percent: 45
-        });
+        showProgress("Membuat preview PDF dari template SDS", null, "Membuat Preview PDF");
         const res = await callApi("preview_pdf", {
           filename: draft.filename,
           parsed: buildSdsRowTemplate_(draft.parsed, draft.filename),
@@ -2093,18 +2019,14 @@
     }
 
     function clearExcelPreviews() {
-      openProgressPopup("Menutup preview Excel...", { title: "Preview Excel", done: false });
       EXCEL_DRAFTS = [];
       renderExcelPreviewPanel();
-      hideFlash();
     }
 
     function removeExcelDraft(idx) {
-      openProgressPopup("Menghapus item draft Excel...", { title: "Preview Excel", done: false });
       EXCEL_DRAFTS.forEach((_, i) => collectExcelDraftFields_(i));
       EXCEL_DRAFTS.splice(idx, 1);
       renderExcelPreviewPanel();
-      hideFlash();
     }
 
     async function persistExcelDraftsToDb_(draftsToSave) {
@@ -2113,11 +2035,6 @@
         return false;
       }
       if (!draftsToSave.length) return false;
-
-      openProgressPopup(`Menyimpan ${draftsToSave.length} item Excel ke database...`, {
-        title: "Simpan Data Excel",
-        percent: 55
-      });
 
       const grouped = new Map();
       draftsToSave.forEach((d) => {
@@ -2133,17 +2050,23 @@
         grouped.get(key).rows.push(d.row);
       });
 
-      const res = await callApi("import_excel", {
-        files: Array.from(grouped.values())
-      }, "POST");
+      showProgress(`Menyimpan ${draftsToSave.length} item ke database, mohon tunggu`, null, "Menyimpan Data SDS");
+      let res;
+      try {
+        res = await callApi("import_excel", {
+          files: Array.from(grouped.values())
+        }, "POST");
+      } catch (err) {
+        showFlash("Gagal menyimpan Excel: " + ((err && err.message) || "Unknown error"));
+        return false;
+      }
 
+      if (res && res.message) showFlash(res.message); else hideFlash();
       if (res && res.ok) {
         recCurrentPage = 1;
         await loadBootstrap();
-        if (res.message) showFlash(res.message);
         return true;
       }
-      if (res && res.message) showFlash(res.message);
       return false;
     }
 
@@ -2188,21 +2111,16 @@
 
       try {
         if (btn) btn.disabled = true;
-        openProgressPopup(`Mengekstrak & memetakan ${inputFiles.length} file PDF SDS (16 Seksi)...`, {
-          title: "Ekstrak PDF SDS",
-          percent: 15
-        });
+        const totalPdf = inputFiles.length;
+        let donePdf = 0;
+        showProgress(`Mengekstrak & memetakan PDF ke 16 Seksi — 0/${totalPdf} file selesai`, 0, "Memproses PDF SDS");
 
-        const drafts = [];
-        for (let i = 0; i < inputFiles.length; i++) {
-          const f = inputFiles[i];
-          openProgressPopup(`Memproses PDF ${i + 1}/${inputFiles.length}: ${f.name}...`, {
-            title: "Ekstrak PDF SDS",
-            percent: 20 + Math.round(((i + 0.5) / inputFiles.length) * 65)
-          });
+        const drafts = await Promise.all(inputFiles.map(async (f) => {
           const info = await parsePdfFileToTemplate_(f, apiKey, selectedModel);
           const cleanRow = buildSdsRowTemplate_(info.parsed, f.name);
-          drafts.push({
+          donePdf++;
+          showProgress(`Mengekstrak & memetakan PDF ke 16 Seksi — ${donePdf}/${totalPdf} file selesai (${f.name})`, (donePdf / totalPdf) * 100, "Memproses PDF SDS");
+          return {
             filename: f.name,
             mime: f.type || "application/pdf",
             base64: await fileToBase64(f),
@@ -2211,8 +2129,8 @@
             detail: info.parsed.detail || {},
             rows: [cleanRow],
             detectedSections: info.detectedSections
-          });
-        }
+          };
+        }));
 
         PDF_DRAFTS = drafts;
         renderPdfPreviewPanel();
@@ -2238,18 +2156,13 @@
 
       try {
         if (btn) btn.disabled = true;
-        openProgressPopup(`Mengekstrak & memetakan ${inputFiles.length} file Excel ke 16 Seksi SDS...`, {
-          title: "Import Excel SDS",
-          percent: 15
-        });
+        const totalXls = inputFiles.length;
+        showProgress(`Menyiapkan ${totalXls} file Excel...`, 0, "Memproses Excel SDS");
 
         const builtDrafts = [];
         for (let i = 0; i < inputFiles.length; i++) {
           const f = inputFiles[i];
-          openProgressPopup(`Memproses Excel ${i + 1}/${inputFiles.length}: ${f.name}...`, {
-            title: "Import Excel SDS",
-            percent: 20 + Math.round(((i + 0.5) / inputFiles.length) * 65)
-          });
+          showProgress(`Memetakan file ${i + 1}/${totalXls} ke 16 Seksi & Simbol GHS: ${f.name}`, (i / totalXls) * 100, "Memproses Excel SDS");
           const b64 = await fileToBase64(f);
           const dispIds = await extractDispimgIdsFromExcel_(f);
           const fallbackName = f.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim() || "Bahan SDS";
@@ -2266,7 +2179,7 @@
               const localRows = await parseExcelFileToRows(f);
               rows = localRows.map((r) => buildSdsRowTemplate_(r, fallbackName));
               sourceMode = "Fallback Parser Lokal (16 Seksi)";
-              showFlash("Gemini API gagal (" + ((gemErr && gemErr.message) || "Error") + ") — memakai parser lokal.");
+              addProgressNote("Gemini API gagal (" + ((gemErr && gemErr.message) || "Error") + ") — memakai parser lokal.");
             }
           } else {
             const localRows = await parseExcelFileToRows(f);
@@ -2310,17 +2223,9 @@
       }
       if (!confirm("Hapus data SDS #" + id + "?")) return;
       try {
-        openProgressPopup(`Menghapus data SDS #${id}...`, {
-          title: "Hapus Data SDS",
-          percent: 45
-        });
         const res = await callApi("delete_record", { id }, "POST");
-        if (res && res.ok) {
-          await loadBootstrap();
-          if (res.message) showFlash(res.message);
-        } else if (res && res.message) {
-          showFlash(res.message);
-        }
+        if (res && res.message) showFlash(res.message);
+        if (res && res.ok) await loadBootstrap();
       } catch (err) {
         showFlash("Gagal menghapus data: " + ((err && err.message) || "Unknown error"));
       }
