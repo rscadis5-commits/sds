@@ -45,7 +45,29 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { border-bottom: 1px solid #e0f2fe; padding: 8px; text-align: left; vertical-align: middle; }
     th { background: #e0f2fe; color: #0369a1; }
-    .flash { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+    /* ===== POPUP PROGRES (pengganti banner teks) ===== */
+    .pg-overlay { position: fixed; inset: 0; background: rgba(12, 74, 110, 0.45); z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .pg-overlay.show { display: flex; }
+    .pg-modal { background: #ffffff; border: 1px solid #bae6fd; border-radius: 12px; width: min(480px, 100%); max-height: 85vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 50px rgba(3, 105, 161, 0.25); }
+    .pg-head { display: flex; align-items: center; gap: 12px; }
+    .pg-title { font-size: 15px; font-weight: 700; color: #0369a1; }
+    .pg-spinner { width: 22px; height: 22px; flex: 0 0 22px; border: 3px solid #bae6fd; border-top-color: #0284c7; border-radius: 50%; animation: pg-spin 0.8s linear infinite; }
+    .pg-icon { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+    .pg-icon.ok { background: #16a34a; }
+    .pg-icon.err { background: #dc2626; }
+    .pg-msg { margin-top: 12px; font-size: 13px; line-height: 1.5; color: #0c4a6e; word-break: break-word; }
+    .pg-bar { height: 10px; background: #e0f2fe; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+    .pg-fill { height: 100%; width: 0; background: #0284c7; border-radius: 99px; transition: width 0.3s ease, background 0.3s; }
+    .pg-fill.busy { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%); background-size: 20px 20px; animation: pg-stripe 0.8s linear infinite; }
+    .pg-fill.indeterminate { width: 40% !important; animation: pg-slide 1.2s ease-in-out infinite, pg-stripe 0.8s linear infinite; }
+    .pg-fill.ok { background: #16a34a; }
+    .pg-fill.err { background: #dc2626; }
+    .pg-pct { margin-top: 6px; font-size: 11px; font-weight: 700; color: #0284c7; text-align: right; min-height: 14px; }
+    .pg-time { margin-top: 2px; font-size: 11px; color: #0284c7; min-height: 14px; }
+    .pg-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+    @keyframes pg-spin { to { transform: rotate(360deg); } }
+    @keyframes pg-stripe { to { background-position: 20px 0; } }
+    @keyframes pg-slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
     .draft-box { background: #f8fcff; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px; margin-top: 12px; }
     .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
     .qr-card { border: 1px solid #bae6fd; border-radius: 8px; padding: 10px; background: #f8fcff; text-align: center; }
@@ -104,7 +126,7 @@
     .detail-table th { width: 210px; background: #f0f9ff; color: #0369a1; border-bottom: 1px solid #e0f2fe; padding: 7px 9px; }
     .detail-table td { border-bottom: 1px solid #e0f2fe; padding: 7px 9px; white-space: pre-wrap; }
     @media print {
-      .topbar, .no-print, .modal-backdrop, .flash { display: none !important; }
+      .topbar, .no-print, .modal-backdrop, .pg-overlay { display: none !important; }
       body { background: #fff; padding-top: 0 !important; }
       .container > .card:first-of-type { display: none !important; }
       .card { border: 0; padding: 0; box-shadow: none; }
@@ -115,9 +137,25 @@
 <body>
   <div id="topbar-mount"></div>
 
-  <main class="container">
-    <div id="flash-box" class="flash" style="display:none;"></div>
+  <!-- POPUP PROGRES -->
+  <div id="pg-overlay" class="pg-overlay no-print" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="pg-title">
+    <div class="pg-modal">
+      <div class="pg-head">
+        <div id="pg-spinner" class="pg-spinner"></div>
+        <div id="pg-icon" class="pg-icon"></div>
+        <div id="pg-title" class="pg-title">Memproses...</div>
+      </div>
+      <div id="pg-msg" class="pg-msg"></div>
+      <div class="pg-bar"><div id="pg-fill" class="pg-fill"></div></div>
+      <div id="pg-pct" class="pg-pct"></div>
+      <div id="pg-time" class="pg-time"></div>
+      <div id="pg-actions" class="pg-actions">
+        <button type="button" id="pg-close" class="btn" onclick="hideFlash()">Tutup</button>
+      </div>
+    </div>
+  </div>
 
+  <main class="container">
     <!-- 1. FORM TAMBAH ITEM & GENERATE QR -->
     <div class="card no-print">
       <h3 style="margin-top:0;">Create / Generate QR SDS</h3>
@@ -521,10 +559,144 @@
       };
     }
 
+    // ===== POPUP PROGRES (pengganti banner teks) =====
+    let pgBusy = false;
+    let pgCloseTimer = null;
+    let pgStartAt = 0;
+    let pgTimeTimer = null;
+    const PG_AUTO_CLOSE_SEC = 4;
+
+    function pgEls_() {
+      return {
+        overlay: document.getElementById("pg-overlay"),
+        spinner: document.getElementById("pg-spinner"),
+        icon: document.getElementById("pg-icon"),
+        title: document.getElementById("pg-title"),
+        msg: document.getElementById("pg-msg"),
+        fill: document.getElementById("pg-fill"),
+        pct: document.getElementById("pg-pct"),
+        time: document.getElementById("pg-time"),
+        actions: document.getElementById("pg-actions")
+      };
+    }
+
+    function pgFmtSec_(ms) {
+      const sec = ms / 1000;
+      if (sec < 60) return sec.toFixed(1).replace(".", ",") + " dtk";
+      const m = Math.floor(sec / 60);
+      const r = Math.floor(sec % 60);
+      return m + " mnt " + String(r).padStart(2, "0") + " dtk";
+    }
+
+    function pgClearTimer_() {
+      if (pgCloseTimer) { clearInterval(pgCloseTimer); pgCloseTimer = null; }
+    }
+
+    function pgStartTimer_() {
+      const el = document.getElementById("pg-time");
+      pgStartAt = Date.now();
+      if (pgTimeTimer) clearInterval(pgTimeTimer);
+      if (el) el.textContent = "Waktu berjalan: 0,0 dtk";
+      pgTimeTimer = setInterval(() => {
+        if (el) el.textContent = "Waktu berjalan: " + pgFmtSec_(Date.now() - pgStartAt);
+      }, 100);
+    }
+
+    function pgStopTimer_() {
+      if (pgTimeTimer) { clearInterval(pgTimeTimer); pgTimeTimer = null; }
+      const elapsed = pgStartAt ? Date.now() - pgStartAt : 0;
+      pgStartAt = 0;
+      return elapsed;
+    }
+
+    // pct: angka 0-100 = progres pasti, null = progres berjalan (indeterminate)
+    function showProgress(msg, pct = null, title = "Sedang memproses...") {
+      const e = pgEls_();
+      if (!e.overlay) return;
+      if (!pgBusy) pgStartTimer_();
+      pgClearTimer_();
+      pgBusy = true;
+      e.title.textContent = title;
+      e.msg.textContent = msg;
+      e.spinner.style.display = "block";
+      e.icon.style.display = "none";
+      e.actions.style.display = "none";
+      e.fill.className = "pg-fill busy";
+      if (pct === null || pct === undefined || isNaN(pct)) {
+        e.fill.classList.add("indeterminate");
+        e.fill.style.width = "";
+        e.pct.textContent = "";
+      } else {
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        e.fill.style.width = p + "%";
+        e.pct.textContent = p + "%";
+      }
+      e.overlay.classList.add("show");
+    }
+
     function showFlash(msg) {
-      const box = document.getElementById("flash-box");
-      box.textContent = msg;
-      box.style.display = "block";
+      const text = String(msg == null ? "" : msg);
+      // Pesan yang berakhiran "..." dianggap proses berjalan -> popup progres
+      if (/\.\.\.\s*$/.test(text)) {
+        showProgress(text, null);
+        return;
+      }
+      const e = pgEls_();
+      if (!e.overlay) return;
+      const elapsedMs = pgStopTimer_();
+      if (e.time) e.time.textContent = elapsedMs ? "Total waktu: " + pgFmtSec_(elapsedMs) : "";
+      const isErr = /gagal|ditolak|kesalahan|error|tidak ditemukan|diblokir|terlebih dahulu|pilih minimal|tambahkan minimal|pilih item/i.test(text);
+      pgBusy = false;
+      e.title.textContent = isErr ? "Terjadi Kendala" : "Selesai";
+      e.msg.textContent = text;
+      e.spinner.style.display = "none";
+      e.icon.style.display = "flex";
+      e.icon.className = "pg-icon " + (isErr ? "err" : "ok");
+      e.icon.textContent = isErr ? "!" : "\u2713";
+      e.fill.className = "pg-fill " + (isErr ? "err" : "ok");
+      e.fill.style.width = "100%";
+      e.pct.textContent = "";
+      e.actions.style.display = "flex";
+      e.overlay.classList.add("show");
+      const closeBtn = document.getElementById("pg-close");
+      if (closeBtn) closeBtn.focus();
+
+      // Auto tutup hanya untuk pesan sukses; pesan error tetap tampil sampai ditutup manual
+      pgClearTimer_();
+      if (!isErr) {
+        let left = PG_AUTO_CLOSE_SEC;
+        e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        pgCloseTimer = setInterval(() => {
+          left--;
+          if (left <= 0) { hideFlash(); return; }
+          e.pct.textContent = `Menutup otomatis dalam ${left} dtk`;
+        }, 1000);
+      }
+    }
+
+    function hideFlash() {
+      const e = pgEls_();
+      pgClearTimer_();
+      pgStopTimer_();
+      pgBusy = false;
+      if (e.overlay) e.overlay.classList.remove("show");
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !pgBusy) hideFlash();
+    });
+
+    // Jalankan aksi singkat dengan popup progres (beri waktu browser menggambar popup dulu)
+    async function withBusy_(title, msg, fn) {
+      showProgress(msg, null, title);
+      await new Promise((r) => setTimeout(r, 60));
+      try {
+        await fn();
+      } catch (err) {
+        showFlash("Gagal: " + ((err && err.message) || "Unknown error"));
+        return;
+      }
+      if (pgBusy) hideFlash();
     }
 
     function bindOrgCascade(dEl, depEl, masters, prefix = "-- Pilih ") {
@@ -790,7 +962,8 @@
       if (btn) btn.textContent = unqrExpanded ? "Sembunyikan Item Belum Ada QR" : "Tampilkan Item Belum Ada QR";
       if (resetBtn) resetBtn.style.display = unqrExpanded ? "inline-block" : "none";
       if (unqrExpanded) {
-        renderUnqrItems();
+        showProgress("Menyusun daftar item SDS yang belum dibuatkan QR", null, "Memuat Daftar");
+        setTimeout(() => { renderUnqrItems(); hideFlash(); }, 60);
       }
     }
 
@@ -1095,11 +1268,17 @@
 
     function applyQrFilterSubmit(e) {
       if (e) e.preventDefault();
-      qrCurrentPage = 1;
-      renderRequests();
+      withBusy_("Menerapkan Filter", "Menyaring daftar QR & membuat ulang kode QR", () => {
+        qrCurrentPage = 1;
+        renderRequests();
+      });
     }
 
     function resetQrFilters() {
+      withBusy_("Reset Filter", "Mengembalikan filter & memuat ulang daftar QR", resetQrFiltersCore_);
+    }
+
+    function resetQrFiltersCore_() {
       const form = document.getElementById("form-filter-qr");
       if (form) form.reset();
       if (cascadesInitialized) {
@@ -1222,10 +1401,14 @@
       printWin.document.close();
     }
 
-    function printAllVisibleQr() {
+    async function printAllVisibleQr() {
       const wrap = document.getElementById("requests-wrap");
       if (!wrap) return;
+      showProgress("Menyiapkan semua QR yang tampil untuk dicetak", null, "Menyiapkan Cetak");
+      await new Promise((r) => setTimeout(r, 60));
       convertQrCanvasesToImages(wrap);
+      hideFlash();
+      await new Promise((r) => setTimeout(r, 50));
       window.print();
       setTimeout(() => restoreQrCanvases(wrap), 600);
     }
@@ -1341,6 +1524,7 @@
       btn.disabled = true;
       btn.textContent = "Menyimpan...";
       try {
+        showProgress("Menyimpan perubahan Request SDS", null, "Menyimpan Request");
         const res = await callApi("update_request", {
           id: reqId,
           status: document.getElementById("edit-req-status").value,
@@ -1354,11 +1538,14 @@
           catatan: document.getElementById("edit-req-catatan").value.trim(),
           items
         }, "POST");
-        if (res.message) showFlash(res.message);
         if (res.ok) {
           closeEditRequestModal();
-          await loadQrData();
+          showProgress("Memuat ulang daftar QR", null, "Menyimpan Request");
+          await loadQrData(true);
         }
+        if (res.message) showFlash(res.message); else hideFlash();
+      } catch (err) {
+        showFlash("Gagal menyimpan perubahan: " + ((err && err.message) || "Unknown error"));
       } finally {
         btn.disabled = false;
         btn.textContent = "Simpan Perubahan";
@@ -1371,9 +1558,17 @@
         return;
       }
       if (!confirm("Hapus Request SDS #" + id + "?")) return;
-      const res = await callApi("delete_request", { id }, "POST");
-      if (res.message) showFlash(res.message);
-      if (res.ok) loadQrData();
+      try {
+        showProgress("Menghapus Request SDS #" + id, null, "Menghapus Request");
+        const res = await callApi("delete_request", { id }, "POST");
+        if (res.ok) {
+          showProgress("Memuat ulang daftar QR", null, "Menghapus Request");
+          await loadQrData(true);
+        }
+        if (res.message) showFlash(res.message); else hideFlash();
+      } catch (err) {
+        showFlash("Gagal menghapus Request: " + ((err && err.message) || "Unknown error"));
+      }
     }
 
     document.getElementById("form-generate-qr").addEventListener("submit", async (e) => {
@@ -1392,7 +1587,10 @@
         document.getElementById("req-departemen")
       );
 
-      const res = await callApi("create_request", {
+      showProgress(`Membuat QR untuk ${items.length} item SDS`, null, "Generate SDS QR");
+      let res;
+      try {
+        res = await callApi("create_request", {
         items,
         divisi_id: orgPayload.divisi_id,
         departemen_id: orgPayload.departemen_id,
@@ -1403,20 +1601,36 @@
         text_print: document.getElementById("req-text-print").value.trim(),
         catatan: document.getElementById("req-catatan").value.trim()
       }, "POST");
+      } catch (err) {
+        showFlash("Gagal generate QR: " + ((err && err.message) || "Unknown error"));
+        return;
+      }
 
-      if (res.message) showFlash(res.message);
       if (res.ok) {
         DRAFT_ITEMS = [];
         renderDraftItemsList();
         document.getElementById("req-text-print").value = "";
         document.getElementById("req-catatan").value = "";
         qrCurrentPage = 1;
-        await loadQrData();
+        showProgress("Memuat ulang daftar QR", null, "Generate SDS QR");
+        await loadQrData(true);
         applyOrgLockByRole(true);
       }
+      if (res.message) showFlash(res.message); else hideFlash();
     });
 
-    async function loadQrData() {
+    // silent = true: tanpa popup (dipakai setelah simpan/hapus yang sudah menampilkan popup sendiri)
+    async function loadQrData(silent = false) {
+      if (silent !== true) showProgress("Mengambil data SDS & QR dari database", null, "Memuat Data QR");
+      try {
+        const ok = await loadQrDataCore_();
+        if (ok && silent !== true) hideFlash();
+      } catch (err) {
+        showFlash("Gagal memuat data Generate QR: " + ((err && err.message) || "Unknown error"));
+      }
+    }
+
+    async function loadQrDataCore_() {
       const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
       if (cached && !cascadesInitialized) {
         MASTERS = cached;
@@ -1426,7 +1640,7 @@
       const res = await callApi("bootstrap", {}, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data Generate QR.");
-        return;
+        return false;
       }
       MASTERS = res.masters || MASTERS;
       if (typeof setCachedMasters === "function" && res.masters) {
@@ -1447,6 +1661,7 @@
       renderUnqrItems();
       renderDraftItemsList();
       renderRequests();
+      return true;
     }
 
     loadQrData();
