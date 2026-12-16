@@ -1167,9 +1167,13 @@
         "Untuk simbol_ghs, isi kode GHS01..GHS09 yang sesuai (pisahkan koma jika lebih dari satu) berdasarkan bahaya SDS.",
         "Untuk sections_map, sertakan keterangan seksi asal di PDF untuk tiap field (misal: 'Seksi 1', 'Seksi 2', 'Seksi 3', ..., 'Seksi 16').",
         "Ringkas namun informatif dalam Bahasa Indonesia. Jika suatu field tidak ditemukan, isi dengan '-'.",
+        "PENTING: ini dokumen keselamatan. Jangan mengarang atau memperkirakan nilai. Salin angka, nomor CAS, dan batas paparan persis seperti di dokumen. skor_kesehatan, skor_kebakaran, skor_reaktivitas hanya diisi bila tertulis di dokumen (NFPA/HMIS), selain itu '-'.",
+        "Tambahkan juga key detail berupa objek dengan key teks: " + PDF_DETAIL_FIELDS.map((f) => f[0]).join(", ") + ".",
+        "Di dalam detail tambahkan 4 array tabel; setiap baris berupa array string dengan urutan kolom berikut, satu baris per bahan, tanpa ada bahan yang dilewati:",
+        PDF_DETAIL_TABLES.map((t) => `detail.${t[0]}: [${t[2].join(", ")}]`).join("; "),
         `Nama file fallback: ${fallbackName}`,
         "Isi teks PDF:",
-        pdfText.slice(0, 18000)
+        pdfText.slice(0, 60000)
       ].join("\n");
 
       const { parsed, usedModel } = await runGeminiWithFallback_(prompt, apiKey, selectedModel);
@@ -1252,6 +1256,7 @@
     function collectDraftFields_(idx) {
       const d = PDF_DRAFTS[idx];
       if (!d) return null;
+      d.detail = readPdfDetail_(idx, d.detail);
       const getVal = (field, def = "-") => {
         const el = document.getElementById(`pv-${idx}-${field}`);
         const v = el ? String(el.value || "").trim() : String(d.parsed[field] || def);
@@ -1339,6 +1344,69 @@
       `;
     }
 
+    const PDF_DETAIL_FIELDS = [
+      ["p3k_mata", "P3K Mata"], ["p3k_kulit", "P3K Kulit"], ["p3k_terhirup", "P3K Terhirup"], ["p3k_tertelan", "P3K Tertelan"],
+      ["titik_nyala", "Titik Nyala"], ["autoignition", "Autoignition"], ["flammable_limit", "Lower/Upper Flammable Limit"],
+      ["media_pemadaman", "Media Pemadaman"], ["bahaya_khusus_kebakaran", "Bahaya Khusus Kebakaran"],
+      ["prosedur_pemadaman", "Prosedur Pemadaman Khusus"], ["peralatan_pemadam", "Peralatan Pemadam"], ["kebakaran_luar_biasa", "Kebakaran Luar Biasa"],
+      ["tumpahan_pribadi", "Pencegahan Pribadi"], ["tumpahan_lingkungan", "Pencegahan Lingkungan"], ["tumpahan_prosedur", "Prosedur Tumpahan"],
+      ["ketidaksesuaian_simpan", "Ketidaksesuaian Penyimpanan"], ["engineering_control", "Engineering Control"],
+      ["titik_didih", "Titik Didih"], ["berat_jenis", "Berat Jenis"], ["tekanan_uap", "Tekanan Uap"], ["persen_volatil", "Persen Volatilitas"],
+      ["kepadatan_uap", "Kepadatan Uap"], ["angka_evaporasi", "Angka Evaporasi"], ["larut_air", "Larut dalam Air"], ["ph", "pH"],
+      ["viskositas", "Viskositas"], ["penampilan_bau", "Penampilan / Bau"],
+      ["stabilitas", "Stabilitas"], ["polimerisasi", "Polimerisasi Berbahaya"], ["kondisi_dihindari", "Kondisi Dihindari"],
+      ["ketidaksesuaian_reaktif", "Ketidaksesuaian Reaktivitas"], ["dekomposisi", "Produk Dekomposisi"],
+      ["kategori_pernapasan", "Kategori Pernapasan"], ["kategori_kulit", "Kategori Kulit"], ["kategori_mata", "Kategori Mata"], ["kategori_mulut", "Kategori Mulut"], ["gejala", "Gejala"],
+      ["limbah_metode", "Metode Pembuangan Limbah"], ["limbah_khusus", "Pertimbangan Khusus"],
+      ["transport_dot", "Transport DOT"], ["transport_iata", "Transport ICAO/IATA"], ["kontaminasi", "Kontaminasi (Y/N)"], ["perlakuan_khusus", "Perlakuan Kondisi Spesifik"],
+      ["nfpa_khusus", "NFPA Khusus"]
+    ];
+    const PDF_DETAIL_TABLES = [
+      ["komposisi", "Komposisi", ["Komponen", "CAS", "OSHA PEL", "ACGIH-TLV", "Limit Lain", "% Berat"]],
+      ["paparan", "Batas Paparan", ["Bahan", "TWA", "STEL", "Ceiling", "BEIs"]],
+      ["toksikologi", "Toksikologi", ["Bahan", "Mulut LD50", "Kulit LD50", "Uap LC50", "Debu LC50", "Gas LC50"]],
+      ["ekologi", "Ekologi", ["Bahan", "Ikan LC50", "Bakteri EC0", "Daphnia EL50", "Biodegradability %"]]
+    ];
+
+    function renderPdfDetailFields_(idx, detail) {
+      const d = detail || {};
+      const singles = PDF_DETAIL_FIELDS.map(([k, label]) => `${label}: ${String(d[k] || "-").replace(/\s*\n\s*/g, " ")}`).join("\n");
+      const tables = PDF_DETAIL_TABLES.map(([key, title, cols]) => {
+        const text = (Array.isArray(d[key]) ? d[key] : []).map((row) => [].concat(row).join(" | ")).join("\n");
+        return `<div class="field-group"><label>${title} — satu baris per bahan: ${cols.join(" | ")}</label>
+          <textarea id="pv-${idx}-tbl-${key}" rows="5" style="width:100%;">${safeEscape(text)}</textarea></div>`;
+      }).join("");
+      return `<details style="margin:10px 0;" open>
+          <summary><strong>Data tabel &amp; detail untuk PDF template</strong> (cocokkan dengan SDS asli)</summary>
+          ${tables}
+          <div class="field-group"><label>Detail per baris (format "Label: isi")</label>
+          <textarea id="pv-${idx}-detail" rows="12" style="width:100%;">${safeEscape(singles)}</textarea></div>
+        </details>`;
+    }
+
+    function readPdfDetail_(idx, previous) {
+      const area = document.getElementById(`pv-${idx}-detail`);
+      if (!area) return previous || {};
+      const d = {};
+      let last = "";
+      String(area.value || "").split("\n").forEach((line) => {
+        const hit = PDF_DETAIL_FIELDS.find(([, label]) => line.startsWith(label + ":"));
+        if (hit) {
+          last = hit[0];
+          d[last] = line.slice(hit[1].length + 1).trim();
+        } else if (last && line.trim()) {
+          d[last] += " " + line.trim();
+        }
+      });
+      PDF_DETAIL_TABLES.forEach(([key]) => {
+        const el = document.getElementById(`pv-${idx}-tbl-${key}`);
+        d[key] = String((el && el.value) || "").split("\n")
+          .filter((line) => line.trim())
+          .map((line) => line.split("|").map((v) => v.trim()));
+      });
+      return d;
+    }
+
     function renderPdfPreviewPanel() {
       const panel = document.getElementById("pdf-preview-panel");
       const listEl = document.getElementById("pdf-preview-list");
@@ -1378,6 +1446,7 @@
               </div>
             </div>
             <div id="pv-pdf-view-${idx}" style="display:none;margin:10px 0;"></div>
+            ${renderPdfDetailFields_(idx, draft.detail)}
             ${renderSds16FormFields_("pv", idx, p, secMap)}
           </div>
         `;
@@ -1409,7 +1478,8 @@
           mime: d.mime || "application/pdf",
           base64: d.base64,
           rows: [cleanRow],
-          parsed: d.parsed
+          parsed: d.parsed,
+          detail: d.detail
         };
       });
 
@@ -1435,7 +1505,8 @@
         if (btn) { btn.disabled = true; btn.textContent = "Membuat PDF..."; }
         const res = await callApi("preview_pdf", {
           filename: draft.filename,
-          parsed: buildSdsRowTemplate_(draft.parsed, draft.filename)
+          parsed: buildSdsRowTemplate_(draft.parsed, draft.filename),
+          detail: draft.detail
         }, "POST");
         if (!res || !res.ok) throw new Error((res && res.message) || "Tidak ada respons dari server");
 
@@ -1921,6 +1992,7 @@
             base64: await fileToBase64(f),
             sourceMode: info.sourceMode,
             parsed: info.parsed,
+            detail: info.parsed.detail || {},
             rows: [cleanRow],
             detectedSections: info.detectedSections
           };
