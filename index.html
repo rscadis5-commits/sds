@@ -292,6 +292,9 @@
         </form>
       </div>
 
+      <!-- PANEL EDIT MASTER ITEM SDS -->
+      <div id="edit-panel" class="no-print" style="display:none; margin-bottom:12px;"></div>
+
       <table>
         <thead>
           <tr>
@@ -482,7 +485,7 @@
         obj.dispimg_ids, obj.kata_sinyal, obj.pernyataan_bahaya,
         obj.seksi_3_komposisi, obj.seksi_12_ekologi, obj.seksi_16_lainnya
       ].filter(Boolean).join(" ");
-      const codes = detectGhsCodesFromText_(obj.simbol_ghs || "", ctx);
+      const codes = detectGhsCodesFromText_(obj.simbol_ghs || "", String(obj.ghs_manual) === "1" ? "" : ctx);
       if (!codes.length) return `<span class="muted">-</span>`;
       const mapByCode = Object.fromEntries(GHS_MASTER.map((m) => [m.kode_ghs, m]));
       return `
@@ -812,7 +815,7 @@
           docLink += ` <a href="${safeEscape(r.original_file_url)}" target="_blank" rel="noopener" class="btn btn-gray">PDF Asli</a>`;
         }
         const delBtn = canDelete
-          ? `<button type="button" class="btn btn-red" onclick="deleteRecord(${Number(r.id)})">Hapus</button>`
+          ? `<button type="button" class="btn" onclick="editRecord(${Number(r.id)})">Edit</button> <button type="button" class="btn btn-red" onclick="deleteRecord(${Number(r.id)})">Hapus</button>`
           : `<span class="muted">-</span>`;
 
         return `
@@ -1023,6 +1026,7 @@
         tgl_dibuat: String(base.tgl_dibuat || "-").trim() || "-",
         kata_sinyal: String(base.kata_sinyal || "-").trim() || "-",
         simbol_ghs: String(base.simbol_ghs || "").trim(),
+        ghs_manual: String(base.ghs_manual || ""),
         dispimg_ids: String(base.dispimg_ids || "").trim(),
         pernyataan_bahaya: String(base.pernyataan_bahaya || "-").trim() || "-",
         skor_kesehatan: String(base.skor_kesehatan || "-").trim() || "-",
@@ -1398,7 +1402,11 @@
         showFlash("Library XLSX belum termuat.");
         return;
       }
-      const cleanRows = (rows || []).map((r) => buildSdsRowTemplate_(r, r.nama_bahan || "Bahan SDS"));
+      const cleanRows = (rows || []).map((r) => {
+        const row = buildSdsRowTemplate_(r, r.nama_bahan || "Bahan SDS");
+        delete row.ghs_manual; // penanda internal, tidak ikut ke file Excel
+        return row;
+      });
       if (!cleanRows.length) {
         showFlash("Tidak ada baris data SDS untuk diunduh ke Excel.");
         return;
@@ -1448,6 +1456,7 @@
         tgl_dibuat: getVal("tgl_dibuat"),
         kata_sinyal: getVal("kata_sinyal"),
         simbol_ghs: checkedGhs,
+        ghs_manual: "1",
         dispimg_ids: String(d.parsed.dispimg_ids || ""),
         pernyataan_bahaya: getVal("pernyataan_bahaya"),
         skor_kesehatan: getVal("skor_kesehatan"),
@@ -1481,7 +1490,7 @@
       const p = dataObj || {};
       const fieldLabel = (labelText, fieldKey) =>
         `${safeEscape(labelText)} <span class="sec-tag">${safeEscape((secMap && secMap[fieldKey]) || DEFAULT_FIELD_SECTIONS[fieldKey] || "")}</span>`;
-      const selectedGhs = detectGhsCodesFromText_(p.simbol_ghs, [
+      const selectedGhs = detectGhsCodesFromText_(p.simbol_ghs, String(p.ghs_manual) === "1" ? "" : [
         p.simbol_ghs, p.dispimg_ids, p.kata_sinyal, p.pernyataan_bahaya, p.seksi_3_komposisi, p.seksi_16_lainnya
       ].join(" "));
 
@@ -2019,6 +2028,7 @@
         tgl_dibuat: getVal("tgl_dibuat"),
         kata_sinyal: getVal("kata_sinyal"),
         simbol_ghs: checkedGhs,
+        ghs_manual: "1",
         dispimg_ids: String((d.row && d.row.dispimg_ids) || ""),
         pernyataan_bahaya: getVal("pernyataan_bahaya"),
         skor_kesehatan: getVal("skor_kesehatan"),
@@ -2279,6 +2289,103 @@
       recCurrentPage = 1;
       loadBootstrap({}, true);
     });
+
+    let EDIT_DRAFT = null;
+
+    async function editRecord(id) {
+      if (!isAdminRole()) {
+        showFlash("Akses ditolak. Hanya Admin yang boleh mengedit data SDS.");
+        return;
+      }
+      if (EDIT_DRAFT && !confirm("Perubahan pada item yang sedang diedit akan hilang. Lanjutkan?")) return;
+      try {
+        showProgress("Mengambil data lengkap SDS #" + id, null, "Memuat Data SDS");
+        // Tanpa lite: 1 supaya semua kolom 16 Seksi ikut terkirim
+        const res = await callApi("bootstrap", getCurrentFilters(), "GET");
+        const rec = res && res.ok && (res.records || []).find((r) => Number(r.id) === id);
+        if (!rec) {
+          showFlash((res && res.message) || "Data SDS #" + id + " tidak ditemukan.");
+          return;
+        }
+        // Cegah seksi yang tidak terkirim tertimpa "-" saat disimpan
+        if (rec.seksi_3_komposisi === undefined) {
+          showFlash("Server tidak mengirim data 16 Seksi, jadi edit dibatalkan agar data tidak tertimpa.");
+          return;
+        }
+        EDIT_DRAFT = { id, row: rec };
+        renderEditPanel();
+        hideFlash();
+        document.getElementById("edit-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        showFlash("Gagal mengambil data: " + ((err && err.message) || "Unknown error"));
+      }
+    }
+
+    function renderEditPanel() {
+      const panel = document.getElementById("edit-panel");
+      if (!EDIT_DRAFT) {
+        panel.style.display = "none";
+        panel.innerHTML = "";
+        return;
+      }
+      const p = EDIT_DRAFT.row;
+      const actions = `
+        <div class="inline">
+          <button type="button" class="btn btn-green" onclick="saveEditRecord()">Simpan Perubahan</button>
+          <button type="button" class="btn btn-gray" onclick="cancelEditRecord()">Batal</button>
+        </div>`;
+      panel.innerHTML = `
+        <div class="preview-box">
+          <div class="inline" style="justify-content:space-between;">
+            <strong>Edit SDS #${EDIT_DRAFT.id}: ${safeEscape(p.nama_bahan || "-")}</strong>
+            ${actions}
+          </div>
+          ${renderSds16FormFields_("ed", 0, p, DEFAULT_FIELD_SECTIONS)}
+          <label style="display:block; margin-top:12px; font-size:13px;">
+            <input type="checkbox" id="ed-regen" />
+            Buat ulang file PDF &amp; Excel dari Template SDS Internal (data tabel detail dari PDF asli tidak ikut)
+          </label>
+          <div class="inline" style="justify-content:flex-end; margin-top:12px;">${actions}</div>
+        </div>`;
+      panel.style.display = "block";
+    }
+
+    function cancelEditRecord() {
+      EDIT_DRAFT = null;
+      renderEditPanel();
+    }
+
+    function collectEditFields_() {
+      const old = EDIT_DRAFT.row;
+      const row = {};
+      Object.keys(DEFAULT_FIELD_SECTIONS).forEach((field) => {
+        const el = document.getElementById(`ed-0-${field}`);
+        row[field] = String((el && el.value) || "").trim() || (field === "transport_imdg" ? "N/A" : "-");
+      });
+      row.simbol_ghs = readCheckedGhsCodes_("ed", 0, old.simbol_ghs || "");
+      row.dispimg_ids = String(old.dispimg_ids || "");
+      return row;
+    }
+
+    async function saveEditRecord() {
+      if (!EDIT_DRAFT) return;
+      const id = EDIT_DRAFT.id;
+      const row = collectEditFields_();
+      const regenerate = !!(document.getElementById("ed-regen") || {}).checked;
+      try {
+        showProgress("Menyimpan perubahan SDS #" + id, null, "Menyimpan Data SDS");
+        const res = await callApi("update_record", { id, row, regenerate }, "POST");
+        if (!res || !res.ok) {
+          showFlash("Gagal menyimpan: " + ((res && res.message) || "Unknown error"));
+          return;
+        }
+        cancelEditRecord();
+        await loadBootstrap();
+        showFlash(res.message || "Perubahan SDS #" + id + " berhasil disimpan.");
+      } catch (err) {
+        showFlash("Gagal menyimpan: " + ((err && err.message) || "Unknown error"));
+      }
+    }
 
     async function deleteRecord(id) {
       if (!isAdminRole()) {
