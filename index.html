@@ -983,10 +983,13 @@
       return s;
     }
 
-    // Fungsi Check API & List Model dari index (72).html
     async function callGeminiModel_(modelName, prompt, apiKey) {
-      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const resp = await fetch(url, {
+      const endpoint =
+        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+        encodeURIComponent(modelName) +
+        ":generateContent?key=" +
+        encodeURIComponent(apiKey);
+      const resp = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1013,7 +1016,8 @@
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`);
+      const endpoint = "[https://generativelanguage.googleapis.com/v1beta/models?key=](https://generativelanguage.googleapis.com/v1beta/models?key=)" + encodeURIComponent(apiKey);
+      const resp = await fetch(endpoint);
       const data = await resp.json();
       if (!resp.ok || data.error) {
         const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
