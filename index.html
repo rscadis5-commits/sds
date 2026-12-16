@@ -84,6 +84,7 @@
     .pg-fill.ok { background: #16a34a; }
     .pg-fill.err { background: #dc2626; }
     .pg-pct { margin-top: 6px; font-size: 11px; font-weight: 700; color: #0284c7; text-align: right; min-height: 14px; }
+    .pg-time { margin-top: 2px; font-size: 11px; color: #0284c7; min-height: 14px; }
     .pg-notes { margin-top: 8px; padding: 8px 10px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; font-size: 12px; color: #9a3412; display: none; }
     .pg-notes div + div { margin-top: 4px; }
     .pg-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
@@ -184,6 +185,7 @@
       <div id="pg-msg" class="pg-msg"></div>
       <div class="pg-bar"><div id="pg-fill" class="pg-fill"></div></div>
       <div id="pg-pct" class="pg-pct"></div>
+      <div id="pg-time" class="pg-time"></div>
       <div id="pg-notes" class="pg-notes"></div>
       <div id="pg-actions" class="pg-actions">
         <button type="button" id="pg-close" class="btn" onclick="hideFlash()">Tutup</button>
@@ -624,6 +626,33 @@
     // ===== POPUP PROGRES (pengganti banner teks) =====
     let pgBusy = false;
     let pgCloseTimer = null;
+    let pgStartAt = 0;
+    let pgTimeTimer = null;
+
+    function pgFmtSec_(ms) {
+      const sec = ms / 1000;
+      if (sec < 60) return sec.toFixed(1).replace(".", ",") + " dtk";
+      const m = Math.floor(sec / 60);
+      const r = Math.floor(sec % 60);
+      return m + " mnt " + String(r).padStart(2, "0") + " dtk";
+    }
+
+    function pgStartTimer_() {
+      const el = document.getElementById("pg-time");
+      pgStartAt = Date.now();
+      if (pgTimeTimer) clearInterval(pgTimeTimer);
+      if (el) el.textContent = "Waktu berjalan: 0,0 dtk";
+      pgTimeTimer = setInterval(() => {
+        if (el) el.textContent = "Waktu berjalan: " + pgFmtSec_(Date.now() - pgStartAt);
+      }, 100);
+    }
+
+    function pgStopTimer_() {
+      if (pgTimeTimer) { clearInterval(pgTimeTimer); pgTimeTimer = null; }
+      const elapsed = pgStartAt ? Date.now() - pgStartAt : 0;
+      pgStartAt = 0;
+      return elapsed;
+    }
     const PG_AUTO_CLOSE_SEC = 4;
 
     function pgClearTimer_() {
@@ -651,6 +680,7 @@
       if (!pgBusy) {
         e.notes.innerHTML = "";
         e.notes.style.display = "none";
+        pgStartTimer_();
       }
       pgClearTimer_();
       pgBusy = true;
@@ -692,6 +722,9 @@
       }
       const e = pgEls_();
       if (!e.overlay) return;
+      const elapsedMs = pgStopTimer_();
+      const timeEl = document.getElementById("pg-time");
+      if (timeEl) timeEl.textContent = elapsedMs ? "Total waktu: " + pgFmtSec_(elapsedMs) : "";
       const isErr = /gagal|ditolak|kesalahan|error|tidak ada baris|belum termuat|isi gemini/i.test(text);
       pgBusy = false;
       e.title.textContent = isErr ? "Terjadi Kendala" : "Selesai";
@@ -724,6 +757,7 @@
     function hideFlash() {
       const e = pgEls_();
       pgClearTimer_();
+      pgStopTimer_();
       pgBusy = false;
       if (e.overlay) e.overlay.classList.remove("show");
     }
@@ -814,9 +848,10 @@
       };
     }
 
-    async function loadBootstrap(extraParams = {}) {
+    async function loadBootstrap(extraParams = {}, showBusy = false) {
       applyRoleVisibility();
       try {
+        if (showBusy) showProgress("Mengambil data SDS dari database", null, "Memuat Data SDS");
         const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), extraParams), "GET");
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
@@ -828,6 +863,7 @@
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
         renderRecords();
+        if (showBusy) hideFlash();
       } catch (err) {
         showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
       }
@@ -836,7 +872,7 @@
     function resetSdsFilter() {
       document.getElementById("form-filter-sds").reset();
       recCurrentPage = 1;
-      loadBootstrap();
+      loadBootstrap({}, true);
     }
 
     function fileToBase64(file) {
@@ -1356,7 +1392,7 @@
       });
     }
 
-    function downloadRowsAsExcel_(rows, fileBaseName = "SDS_PDF_Extracted") {
+    async function downloadRowsAsExcel_(rows, fileBaseName = "SDS_PDF_Extracted") {
       if (typeof XLSX === "undefined") {
         showFlash("Library XLSX belum termuat.");
         return;
@@ -1366,11 +1402,18 @@
         showFlash("Tidak ada baris data SDS untuk diunduh ke Excel.");
         return;
       }
-      const ws = XLSX.utils.json_to_sheet(cleanRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "SDS_16_Seksi");
-      const safeName = String(fileBaseName || "SDS_PDF_Extracted").replace(/[^A-Za-z0-9_-]+/g, "_") + ".xlsx";
-      XLSX.writeFile(wb, safeName);
+      try {
+        showProgress(`Membuat file Excel (${cleanRows.length} baris)`, null, "Membuat File Excel");
+        await new Promise((r) => setTimeout(r, 60)); // beri waktu popup tampil sebelum proses sinkron
+        const ws = XLSX.utils.json_to_sheet(cleanRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "SDS_16_Seksi");
+        var safeName = String(fileBaseName || "SDS_PDF_Extracted").replace(/[^A-Za-z0-9_-]+/g, "_") + ".xlsx";
+        XLSX.writeFile(wb, safeName);
+      } catch (err) {
+        showFlash("Gagal membuat file Excel: " + ((err && err.message) || "Unknown error"));
+        return;
+      }
       showFlash(`File Excel "${safeName}" berhasil dibuat (${cleanRows.length} baris — 16 Seksi & Simbol GHS).`);
     }
 
@@ -2233,7 +2276,7 @@
     document.getElementById("form-filter-sds").addEventListener("submit", (e) => {
       e.preventDefault();
       recCurrentPage = 1;
-      loadBootstrap();
+      loadBootstrap({}, true);
     });
 
     async function deleteRecord(id) {
@@ -2243,8 +2286,9 @@
       }
       if (!confirm("Hapus data SDS #" + id + "?")) return;
       try {
+        showProgress("Menghapus data SDS #" + id, null, "Menghapus Data");
         const res = await callApi("delete_record", { id }, "POST");
-        if (res && res.message) showFlash(res.message);
+        if (res && res.message) showFlash(res.message); else hideFlash();
         if (res && res.ok) await loadBootstrap();
       } catch (err) {
         showFlash("Gagal menghapus data: " + ((err && err.message) || "Unknown error"));
@@ -2252,7 +2296,7 @@
     }
 
     applyRoleVisibility();
-    loadBootstrap();
+    loadBootstrap({}, true);
   </script>
 </body>
 </html>
