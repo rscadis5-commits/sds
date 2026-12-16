@@ -985,7 +985,7 @@
 
     async function callGeminiModel_(modelName, prompt, apiKey) {
       const endpoint =
-        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(modelName) +
         ":generateContent?key=" +
         encodeURIComponent(apiKey);
@@ -1010,13 +1010,13 @@
 
     function isTextGeminiModel_(name) {
       const low = String(name || "").toLowerCase();
-      if (!low) return false;
-      const nonTextRx = /(?:^|[-_])(tts|audio|live|native-audio|imagen|veo|embedding|aqa|lyria)(?:[-_]|$)/i;
+      if (!low.startsWith("gemini-")) return false;
+      const nonTextRx = /(?:^|[-_])(tts|audio|live|native-audio|image|imagen|veo|embedding|aqa|lyria|robotics|computer-use|transcribe|omni)(?:[-_]|$)/i;
       return !nonTextRx.test(low);
     }
 
     async function listAvailableGeminiModels_(apiKey) {
-      const endpoint = "[https://generativelanguage.googleapis.com/v1beta/models?key=](https://generativelanguage.googleapis.com/v1beta/models?key=)" + encodeURIComponent(apiKey);
+      const endpoint = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=" + encodeURIComponent(apiKey);
       const resp = await fetch(endpoint);
       const data = await resp.json();
       if (!resp.ok || data.error) {
@@ -1053,9 +1053,8 @@
         }
         const ordered = [
           ...models.filter((m) => /^gemini-flash-latest$/i.test(m)),
-          ...models.filter((m) => /^gemini-2\.5-flash$/i.test(m)),
-          ...models.filter((m) => /^gemini-2\.0-flash$/i.test(m)),
-          ...models.filter((m) => /flash/i.test(m) && !/^(gemini-flash-latest|gemini-2\.5-flash|gemini-2\.0-flash)$/i.test(m)),
+          ...models.filter((m) => /^gemini-3\.8-flash$/i.test(m)),
+          ...models.filter((m) => /flash/i.test(m) && !/^(gemini-flash-latest|gemini-3\.8-flash)$/i.test(m)),
           ...models.filter((m) => !/flash/i.test(m))
         ];
 
@@ -1066,14 +1065,14 @@
 
         let activeModel = "";
         let lastCheckErr = null;
-        for (const m of tryOrder) {
+        for (const m of tryOrder.slice(0, 8)) {
           try {
             await callGeminiModel_(m, 'Balas dengan JSON {"status":"ok"}', apiKey);
             activeModel = m;
             break;
           } catch (err) {
             lastCheckErr = err;
-            if (err && (err.status === 400 || err.status === 404 || err.status === 429)) {
+            if (err && (err.status === 400 || err.status === 404 || err.status === 429 || err.status === 503)) {
               continue;
             }
             throw err;
@@ -1099,7 +1098,7 @@
 
     async function runGeminiWithFallback_(prompt, apiKey, preferredModel = "") {
       const cleanKey = String(apiKey || "").trim();
-      const defaultCandidates = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+      const defaultCandidates = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
       const candidateModels = preferredModel
         ? [preferredModel, ...defaultCandidates.filter((x) => x !== preferredModel)]
         : defaultCandidates;
