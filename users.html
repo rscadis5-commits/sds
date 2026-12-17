@@ -686,7 +686,29 @@
       }
     }
 
+    const USR_BOOT_KEY = "sds_users_boot";
+    let usrBootFirst = true;
+
     async function loadUsersCore_() {
+      const firstLoad = usrBootFirst;
+      usrBootFirst = false;
+      const token = localStorage.getItem("sds_token") || "";
+      let shownJson = null;
+      // Data terakhir ditampilkan dulu, versi terbaru diambil di belakang
+      if (firstLoad) {
+        try {
+          const hit = JSON.parse(sessionStorage.getItem(USR_BOOT_KEY) || "null");
+          if (hit && hit.token === token && Array.isArray(hit.users)) {
+            MASTERS = hit.masters || MASTERS;
+            USERS = hit.users;
+            initCreateCascade();
+            renderUsersTable(USERS);
+            shownJson = JSON.stringify(hit.users);
+            hideFlash();
+          }
+        } catch (_) {}
+      }
+
       const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
       if (cached) {
         MASTERS = cached;
@@ -703,8 +725,14 @@
         setCachedMasters(res.masters);
       }
       USERS = res.users || [];
-      initCreateCascade();
-      renderUsersTable(USERS);
+      // Gambar ulang hanya bila berubah, agar isian yang sedang diketik tidak hilang
+      if (JSON.stringify(USERS) !== shownJson) {
+        initCreateCascade();
+        renderUsersTable(USERS);
+      }
+      try {
+        sessionStorage.setItem(USR_BOOT_KEY, JSON.stringify({ token, users: USERS, masters: res.masters || MASTERS }));
+      } catch (_) {} // penyimpanan penuh: lewati cache
       return true;
     }
 
