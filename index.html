@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <title>Data &amp; Request SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -853,10 +853,24 @@
 
     async function loadBootstrap(extraParams = {}, showBusy = false) {
       applyRoleVisibility();
+      // Data terakhir ditampilkan dulu, versi terbaru diambil di belakang
+      const query = Object.assign(getCurrentFilters(), { lite: 1 }, extraParams);
+      const cacheKey = "sds_boot_" + JSON.stringify(query);
+      const token = localStorage.getItem("sds_token") || "";
+      let shown = false;
       try {
-        if (showBusy) showProgress("Mengambil data SDS dari database", null, "Memuat Data SDS");
+        const hit = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+        if (showBusy && hit && hit.token === token) {
+          if (hit.masters) syncGhsMaster_(hit.masters);
+          RECORDS = hit.records;
+          renderRecords();
+          shown = true;
+        }
+      } catch (_) {}
+      try {
+        if (showBusy && !shown) showProgress("Mengambil data SDS dari database", null, "Memuat Data SDS");
         // lite: 1 -> server hanya mengirim kolom yang dipakai tabel (tanpa request & seksi teks panjang)
-        const res = await callApi("bootstrap", Object.assign(getCurrentFilters(), { lite: 1 }, extraParams), "GET");
+        const res = await callApi("bootstrap", query, "GET");
         if (!res || !res.ok) {
           showFlash((res && res.message) || "Gagal memuat data.");
           return;
@@ -867,7 +881,10 @@
         }
         RECORDS = Array.isArray(res.records) ? res.records : [];
         renderRecords();
-        if (showBusy) hideFlash();
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ token, masters: res.masters, records: RECORDS }));
+        } catch (_) {} // penyimpanan penuh: lewati cache
+        if (showBusy && !shown) hideFlash();
       } catch (err) {
         showFlash("Terjadi kesalahan saat memuat data: " + ((err && err.message) || "Unknown error"));
       }
