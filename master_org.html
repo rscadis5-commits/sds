@@ -484,7 +484,7 @@
     function moPageClearCaches_() {
       try {
         Object.keys(sessionStorage)
-          .filter((k) => k === MO_PAGE_CACHE_KEY || k === "sds_qr_boot" || k.startsWith("sds_boot_"))
+          .filter((k) => k === MO_PAGE_CACHE_KEY || k === "sds_qr_boot" || k === "sds_users_boot" || k.startsWith("sds_boot_"))
           .forEach((k) => sessionStorage.removeItem(k));
       } catch (_) {}
     }
