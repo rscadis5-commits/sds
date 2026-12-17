@@ -920,22 +920,45 @@
     }
 
     async function loadDashboardCore_() {
+      const firstLoad = !cascadesInitialized;
+      const token = localStorage.getItem("sds_token") || "";
       const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
       if (cached && !cascadesInitialized) {
         MASTERS = cached;
         setupDashboardCascades(MASTERS);
       }
 
-      const res = await callApi("bootstrap", {}, "GET");
+      // Data terakhir ditampilkan dulu, versi terbaru diambil di belakang
+      // (cache "sds_qr_boot" dipakai bersama halaman Generate QR)
+      if (firstLoad) {
+        try {
+          const hit = JSON.parse(sessionStorage.getItem("sds_qr_boot") || "null");
+          if (hit && hit.token === token) {
+            applyDashboardData_(hit.res);
+            hideFlash();
+          }
+        } catch (_) {}
+      }
+
+      // slim: 1 -> server tidak mengirim data ganda dan detail PDF yang tidak dipakai di sini
+      const res = await callApi("bootstrap", { slim: 1 }, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data dashboard.");
         return false;
       }
+      applyDashboardData_(res);
+      try {
+        sessionStorage.setItem("sds_qr_boot", JSON.stringify({ token, res }));
+      } catch (_) {} // penyimpanan penuh: lewati cache
+      return true;
+    }
+
+    function applyDashboardData_(res) {
       MASTERS = res.masters || MASTERS;
       if (typeof setCachedMasters === "function" && res.masters) {
         setCachedMasters(res.masters);
       }
-      RECORDS = filterByUserOrgScope(res.records || []);
+      RECORDS = filterByUserOrgScope(res.all_records || res.records || []);
       REQUESTS = filterByUserOrgScope(res.sds_requests || []);
       if (!cascadesInitialized) {
         setupDashboardCascades(MASTERS);
@@ -943,7 +966,6 @@
         applyDashboardOrgLock();
       }
       renderDashboard();
-      return true;
     }
 
     function resetDashboardFilter() {
