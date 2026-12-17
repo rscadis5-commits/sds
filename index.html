@@ -1555,24 +1555,24 @@
       ["ekologi", "Ekologi", ["Bahan", "Ikan LC50", "Bakteri EC0", "Daphnia EL50", "Biodegradability %"]]
     ];
 
-    function renderPdfDetailFields_(idx, detail) {
+    function renderPdfDetailFields_(idx, detail, prefix = "pv") {
       const d = detail || {};
       const singles = PDF_DETAIL_FIELDS.map(([k, label]) => `${label}: ${String(d[k] || "-").replace(/\s*\n\s*/g, " ")}`).join("\n");
       const tables = PDF_DETAIL_TABLES.map(([key, title, cols]) => {
         const text = (Array.isArray(d[key]) ? d[key] : []).map((row) => [].concat(row).join(" | ")).join("\n");
         return `<div class="field-group"><label>${title} — satu baris per bahan: ${cols.join(" | ")}</label>
-          <textarea id="pv-${idx}-tbl-${key}" rows="5" style="width:100%;">${safeEscape(text)}</textarea></div>`;
+          <textarea id="${prefix}-${idx}-tbl-${key}" rows="5" style="width:100%;">${safeEscape(text)}</textarea></div>`;
       }).join("");
       return `<details style="margin:10px 0;" open>
           <summary><strong>Data tabel &amp; detail untuk PDF template</strong> (cocokkan dengan SDS asli)</summary>
           ${tables}
           <div class="field-group"><label>Detail per baris (format "Label: isi")</label>
-          <textarea id="pv-${idx}-detail" rows="12" style="width:100%;">${safeEscape(singles)}</textarea></div>
+          <textarea id="${prefix}-${idx}-detail" rows="12" style="width:100%;">${safeEscape(singles)}</textarea></div>
         </details>`;
     }
 
-    function readPdfDetail_(idx, previous) {
-      const area = document.getElementById(`pv-${idx}-detail`);
+    function readPdfDetail_(idx, previous, prefix = "pv") {
+      const area = document.getElementById(`${prefix}-${idx}-detail`);
       if (!area) return previous || {};
       const d = {};
       let last = "";
@@ -1586,7 +1586,7 @@
         }
       });
       PDF_DETAIL_TABLES.forEach(([key]) => {
-        const el = document.getElementById(`pv-${idx}-tbl-${key}`);
+        const el = document.getElementById(`${prefix}-${idx}-tbl-${key}`);
         d[key] = String((el && el.value) || "").split("\n")
           .filter((line) => line.trim())
           .map((line) => line.split("|").map((v) => v.trim()));
@@ -2341,9 +2341,10 @@
             ${actions}
           </div>
           ${renderSds16FormFields_("ed", 0, p, DEFAULT_FIELD_SECTIONS)}
+          ${renderPdfDetailFields_(0, parseDetail_(p.detail_json), "ed")}
           <label style="display:block; margin-top:12px; font-size:13px;">
             <input type="checkbox" id="ed-regen" />
-            Buat ulang file PDF &amp; Excel dari Template SDS Internal (data tabel detail dari PDF asli tidak ikut)
+            Buat ulang file PDF &amp; Excel dari Template SDS Internal (memakai isian form ini, termasuk tabel &amp; detail)
           </label>
           <div class="inline" style="justify-content:flex-end; margin-top:12px;">${actions}</div>
         </div>`;
@@ -2353,6 +2354,23 @@
     function cancelEditRecord() {
       EDIT_DRAFT = null;
       renderEditPanel();
+    }
+
+    function parseDetail_(json) {
+      try {
+        return JSON.parse(json || "{}") || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    // Isian "-" atau kosong dibuang; hasil null bila tidak ada detail sama sekali
+    function collectEditDetail_() {
+      const d = readPdfDetail_(0, {}, "ed");
+      Object.keys(d).forEach((k) => {
+        if (!d[k] || d[k] === "-" || (Array.isArray(d[k]) && !d[k].length)) delete d[k];
+      });
+      return Object.keys(d).length ? d : null;
     }
 
     function collectEditFields_() {
@@ -2372,9 +2390,14 @@
       const id = EDIT_DRAFT.id;
       const row = collectEditFields_();
       const regenerate = !!(document.getElementById("ed-regen") || {}).checked;
+      const hadDetail = !!EDIT_DRAFT.row.detail_json;
+      // Jika semua detail sengaja dikosongkan, kirim objek kosong agar data lama terhapus
+      const detail = collectEditDetail_() || (hadDetail ? {} : null);
+      if (regenerate && (!detail || !Object.keys(detail).length) &&
+          !confirm("Item ini tidak punya data tabel & detail, jadi PDF baru akan banyak berisi \"-\". Tetap buat ulang?")) return;
       try {
         showProgress("Menyimpan perubahan SDS #" + id, null, "Menyimpan Data SDS");
-        const res = await callApi("update_record", { id, row, regenerate }, "POST");
+        const res = await callApi("update_record", { id, row, regenerate, detail }, "POST");
         if (!res || !res.ok) {
           showFlash("Gagal menyimpan: " + ((res && res.message) || "Unknown error"));
           return;
