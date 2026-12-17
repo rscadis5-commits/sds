@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <title>Generate QR SDS - SDS Management</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0f9ff; color: #0c4a6e; margin: 0; }
@@ -1631,17 +1631,39 @@
     }
 
     async function loadQrDataCore_() {
+      const firstLoad = !cascadesInitialized;
+      const token = localStorage.getItem("sds_token") || "";
       const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
       if (cached && !cascadesInitialized) {
         MASTERS = cached;
         setupQrCascades(MASTERS);
       }
 
-      const res = await callApi("bootstrap", {}, "GET");
+      // Data terakhir ditampilkan dulu, versi terbaru diambil di belakang
+      if (firstLoad) {
+        try {
+          const hit = JSON.parse(sessionStorage.getItem("sds_qr_boot") || "null");
+          if (hit && hit.token === token) {
+            applyQrData_(hit.res);
+            hideFlash();
+          }
+        } catch (_) {}
+      }
+
+      // slim: 1 -> server tidak mengirim data ganda dan detail PDF yang tidak dipakai di sini
+      const res = await callApi("bootstrap", { slim: 1 }, "GET");
       if (!res.ok) {
         showFlash(res.message || "Gagal memuat data Generate QR.");
         return false;
       }
+      applyQrData_(res);
+      try {
+        sessionStorage.setItem("sds_qr_boot", JSON.stringify({ token, res }));
+      } catch (_) {} // penyimpanan penuh: lewati cache
+      return true;
+    }
+
+    function applyQrData_(res) {
       MASTERS = res.masters || MASTERS;
       if (typeof setCachedMasters === "function" && res.masters) {
         setCachedMasters(res.masters);
@@ -1661,10 +1683,10 @@
       renderUnqrItems();
       renderDraftItemsList();
       renderRequests();
-      return true;
     }
 
-    loadQrData();
+    // Tunggu library QR (defer) selesai dimuat
+    document.addEventListener("DOMContentLoaded", () => loadQrData());
   </script>
 </body>
 </html>
