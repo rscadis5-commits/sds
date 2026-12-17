@@ -1029,9 +1029,9 @@
         ghs_manual: String(base.ghs_manual || ""),
         dispimg_ids: String(base.dispimg_ids || "").trim(),
         pernyataan_bahaya: String(base.pernyataan_bahaya || "-").trim() || "-",
-        skor_kesehatan: String(base.skor_kesehatan || "-").trim() || "-",
-        skor_kebakaran: String(base.skor_kebakaran || "-").trim() || "-",
-        skor_reaktivitas: String(base.skor_reaktivitas || "-").trim() || "-",
+        skor_kesehatan: String(String(base.skor_kesehatan ?? "") || "-").trim() || "-",
+        skor_kebakaran: String(String(base.skor_kebakaran ?? "") || "-").trim() || "-",
+        skor_reaktivitas: String(String(base.skor_reaktivitas ?? "") || "-").trim() || "-",
         seksi_3_komposisi: String(base.seksi_3_komposisi || "-").trim() || "-",
         seksi_4_p3k: String(base.seksi_4_p3k || "-").trim() || "-",
         seksi_5_kebakaran: String(base.seksi_5_kebakaran || "-").trim() || "-",
@@ -1502,9 +1502,9 @@
           <div class="field-group"><label>${fieldLabel("Pabrik Pembuat / Supplier", "supplier")}</label><input type="text" id="${prefix}-${idx}-supplier" value="${safeEscape(p.supplier || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Tanggal Dibuat", "tgl_dibuat")}</label><input type="text" id="${prefix}-${idx}-tgl_dibuat" value="${safeEscape(p.tgl_dibuat || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Kata Sinyal", "kata_sinyal")}</label><input type="text" id="${prefix}-${idx}-kata_sinyal" value="${safeEscape(p.kata_sinyal || "-")}" /></div>
-          <div class="field-group"><label>${fieldLabel("Skor Kesehatan (0-4)", "skor_kesehatan")}</label><input type="text" id="${prefix}-${idx}-skor_kesehatan" value="${safeEscape(p.skor_kesehatan || "-")}" /></div>
-          <div class="field-group"><label>${fieldLabel("Skor Kebakaran (0-4)", "skor_kebakaran")}</label><input type="text" id="${prefix}-${idx}-skor_kebakaran" value="${safeEscape(p.skor_kebakaran || "-")}" /></div>
-          <div class="field-group"><label>${fieldLabel("Skor Reaktivitas (0-4)", "skor_reaktivitas")}</label><input type="text" id="${prefix}-${idx}-skor_reaktivitas" value="${safeEscape(p.skor_reaktivitas || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Kesehatan (0-4)", "skor_kesehatan")}</label><input type="text" id="${prefix}-${idx}-skor_kesehatan" value="${safeEscape(String(p.skor_kesehatan ?? "") || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Kebakaran (0-4)", "skor_kebakaran")}</label><input type="text" id="${prefix}-${idx}-skor_kebakaran" value="${safeEscape(String(p.skor_kebakaran ?? "") || "-")}" /></div>
+          <div class="field-group"><label>${fieldLabel("Skor Reaktivitas (0-4)", "skor_reaktivitas")}</label><input type="text" id="${prefix}-${idx}-skor_reaktivitas" value="${safeEscape(String(p.skor_reaktivitas ?? "") || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Perlindungan Pernapasan", "apd_napas")}</label><input type="text" id="${prefix}-${idx}-apd_napas" value="${safeEscape(p.apd_napas || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Perlindungan Tangan", "apd_tangan")}</label><input type="text" id="${prefix}-${idx}-apd_tangan" value="${safeEscape(p.apd_tangan || "-")}" /></div>
           <div class="field-group"><label>${fieldLabel("Perlindungan Mata", "apd_mata")}</label><input type="text" id="${prefix}-${idx}-apd_mata" value="${safeEscape(p.apd_mata || "-")}" /></div>
@@ -2312,7 +2312,21 @@
           showFlash("Server tidak mengirim data 16 Seksi, jadi edit dibatalkan agar data tidak tertimpa.");
           return;
         }
-        EDIT_DRAFT = { id, row: rec };
+        // Item dari file Excel: isi form dibaca langsung dari file aslinya
+        let fileMode = false;
+        if (rec.excel_file_url && String(rec.source_pdf || "").indexOf("(Internal)") === -1) {
+          showProgress("Membaca isi file Excel SDS #" + id, null, "Memuat Data SDS");
+          const file = await callApi("read_record_file", { id }, "GET");
+          if (file && file.ok) {
+            fileMode = true;
+            Object.assign(rec, file.row, { detail_json: JSON.stringify(file.detail) });
+          } else if (!confirm(((file && file.message) || "File Excel tidak terbaca.") +
+              " Edit data database saja? File PDF tidak akan berubah.")) {
+            hideFlash();
+            return;
+          }
+        }
+        EDIT_DRAFT = { id, row: rec, fileMode };
         renderEditPanel();
         hideFlash();
         document.getElementById("edit-panel").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2349,6 +2363,19 @@
           <div class="inline" style="justify-content:flex-end; margin-top:12px;">${actions}</div>
         </div>`;
       panel.style.display = "block";
+      if (EDIT_DRAFT.fileMode) {
+        ["seksi_3_komposisi", "seksi_4_p3k", "seksi_5_kebakaran", "seksi_6_tumpahan", "seksi_9_fisik_kimia",
+          "seksi_10_stabilitas", "seksi_11_toksikologi", "seksi_12_ekologi", "seksi_13_limbah"].forEach((f) => {
+          const el = document.getElementById("ed-0-" + f);
+          if (!el) return;
+          el.readOnly = true;
+          el.value = "Diisi otomatis. Ubah di bagian Data tabel & detail di bawah.";
+        });
+        const regen = document.getElementById("ed-regen");
+        regen.checked = true;
+        regen.disabled = true;
+        regen.parentElement.lastChild.textContent = " Perubahan langsung ditulis ke file Excel asli, lalu PDF dibuat ulang";
+      }
     }
 
     function cancelEditRecord() {
@@ -2397,7 +2424,7 @@
           !confirm("Item ini tidak punya data tabel & detail, jadi PDF baru akan banyak berisi \"-\". Tetap buat ulang?")) return;
       try {
         showProgress("Menyimpan perubahan SDS #" + id, null, "Menyimpan Data SDS");
-        const res = await callApi("update_record", { id, row, regenerate, detail }, "POST");
+        const res = await callApi("update_record", { id, row, regenerate, detail, fileMode: EDIT_DRAFT.fileMode }, "POST");
         if (!res || !res.ok) {
           showFlash("Gagal menyimpan: " + ((res && res.message) || "Unknown error"));
           return;
