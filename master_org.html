@@ -470,24 +470,55 @@
         </tr>`).join("") || `<tr><td colspan="7">Belum ada data lokasi.</td></tr>`;
     }
 
+    const MASTER_CACHE_KEY = "sds_master_boot";
+    let masterVersion = 0; // naik setiap ada perubahan, agar respons lama diabaikan
+
+    function saveMasterCache_() {
+      try {
+        const token = localStorage.getItem("sds_token") || "";
+        sessionStorage.setItem(MASTER_CACHE_KEY, JSON.stringify({ token, masters: M }));
+      } catch (_) {}
+    }
+
+    // Halaman lain tidak boleh memakai data master lama setelah ada perubahan
+    function clearPageCaches_() {
+      try {
+        Object.keys(sessionStorage)
+          .filter((k) => k === MASTER_CACHE_KEY || k === "sds_qr_boot" || k.startsWith("sds_boot_"))
+          .forEach((k) => sessionStorage.removeItem(k));
+      } catch (_) {}
+    }
+
     async function loadMasters() {
-      const cached = typeof getCachedMasters === "function" ? getCachedMasters() : null;
-      if (cached) {
-        M = cached;
+      // Data terakhir ditampilkan dulu, versi terbaru diambil di belakang
+      let shown = null;
+      try {
+        const hit = JSON.parse(sessionStorage.getItem(MASTER_CACHE_KEY) || "null");
+        if (hit && hit.token === (localStorage.getItem("sds_token") || "")) shown = hit.masters;
+      } catch (_) {}
+      if (!shown && typeof getCachedMasters === "function") shown = getCachedMasters();
+      if (shown) {
+        M = shown;
         renderAllTables();
+      } else {
+        showProgress("Mengambil data master organisasi & facility", null, "Memuat Data Master");
       }
 
-      showProgress("Mengambil data master organisasi & facility", null, "Memuat Data Master");
+      const version = masterVersion;
       try {
         const res = await callApi("master_org", { sub_action: "get" }, "POST");
+        if (version !== masterVersion) return;
         if (res.ok && res.masters) {
+          // Gambar ulang hanya bila berubah, agar isian yang sedang diketik tidak hilang
+          const changed = !shown || JSON.stringify(res.masters) !== JSON.stringify(shown);
           M = res.masters;
           if (typeof clearCachedMasters === "function") clearCachedMasters();
-          renderAllTables();
-          hideFlash();
+          if (changed) renderAllTables();
+          saveMasterCache_();
+          if (!shown) hideFlash();
         } else if (res.message) {
           showFlash(res.message, true);
-        } else {
+        } else if (!shown) {
           hideFlash();
         }
       } catch (err) {
@@ -505,10 +536,13 @@
       showProgress("Menyimpan perubahan master ke database, mohon tunggu", null, title);
       try {
         if (typeof clearCachedMasters === "function") clearCachedMasters();
+        masterVersion++;
+        clearPageCaches_();
         const res = await callApi("master_org", payload, "POST");
         if (res.ok && res.masters) {
           M = res.masters;
           renderAllTables();
+          saveMasterCache_();
         }
         if (res.message) showFlash(res.message, !res.ok); else hideFlash();
         return Boolean(res.ok);
