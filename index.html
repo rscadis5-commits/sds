@@ -332,6 +332,8 @@
 
   <script src="./config.js"></script>
   <script>
+    window.SDS_BUILD = "2026-12-18-pdf-gambar";
+    console.info("SDS index build:", window.SDS_BUILD);
     const curUser = typeof requireAuthOrRedirect === "function" ? requireAuthOrRedirect() : null;
     if (typeof renderTopbar === "function") {
       document.getElementById("topbar-mount").innerHTML = renderTopbar("index");
