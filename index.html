@@ -1178,7 +1178,7 @@
       return s;
     }
 
-    async function callGeminiModel_(modelName, prompt, apiKey) {
+    async function callGeminiModel_(modelName, prompt, apiKey, pdfBase64 = "") {
       const endpoint =
         "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(modelName) +
@@ -1188,8 +1188,17 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
+          contents: [{
+            parts: pdfBase64
+              ? [{ inlineData: { mimeType: "application/pdf", data: pdfBase64 } }, { text: prompt }]
+              : [{ text: prompt }]
+          }],
+          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32768 },
+          // Dokumen bahan kimia sering memicu filter keamanan secara keliru
+          safetySettings: ["HARASSMENT", "HATE_SPEECH", "SEXUALLY_EXPLICIT", "DANGEROUS_CONTENT"].map((k) => ({
+            category: "HARM_CATEGORY_" + k,
+            threshold: "BLOCK_ONLY_HIGH"
+          }))
         })
       });
       const data = await resp.json();
@@ -1199,8 +1208,25 @@
         err.status = resp.status;
         throw err;
       }
-      const rawText = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || "{}";
-      return JSON.parse(stripJsonFence_(rawText));
+      const cand = (data.candidates || [])[0] || {};
+      const rawText = (((cand.content || {}).parts) || []).filter((x) => !x.thought).map((x) => x.text || "").join("");
+      const reason = cand.finishReason || (data.promptFeedback && data.promptFeedback.blockReason) || "tanpa alasan";
+      // Jawaban kosong atau terpotong dianggap gagal agar model berikutnya dicoba dan penyebabnya terlihat
+      const fail = (msg) => {
+        const e = new Error(msg + " [" + modelName + "]");
+        e.status = 503;
+        return e;
+      };
+      if (!rawText.trim()) throw fail("Gemini tidak mengembalikan isi (" + reason + ")");
+      if (cand.finishReason === "MAX_TOKENS") throw fail("Jawaban Gemini terpotong (MAX_TOKENS)");
+      let obj;
+      try {
+        obj = JSON.parse(stripJsonFence_(rawText));
+      } catch (_) {
+        throw fail("Jawaban Gemini bukan JSON yang valid (" + reason + ")");
+      }
+      if (!obj || typeof obj !== "object" || !Object.keys(obj).length) throw fail("Jawaban Gemini kosong (" + reason + ")");
+      return obj;
     }
 
     function isTextGeminiModel_(name) {
@@ -1291,7 +1317,7 @@
       }
     }
 
-    async function runGeminiWithFallback_(prompt, apiKey, preferredModel = "") {
+    async function runGeminiWithFallback_(prompt, apiKey, preferredModel = "", pdfBase64 = "") {
       const cleanKey = String(apiKey || "").trim();
       const defaultCandidates = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
       const candidateModels = preferredModel
@@ -1304,7 +1330,7 @@
 
       for (const m of candidateModels) {
         try {
-          parsed = await callGeminiModel_(m, prompt, cleanKey);
+          parsed = await callGeminiModel_(m, prompt, cleanKey, pdfBase64);
           usedModel = m;
           break;
         } catch (err) {
@@ -1328,7 +1354,7 @@
           for (const m of flashFirst) {
             if (candidateModels.includes(m)) continue;
             try {
-              parsed = await callGeminiModel_(m, prompt, cleanKey);
+              parsed = await callGeminiModel_(m, prompt, cleanKey, pdfBase64);
               usedModel = m;
               break;
             } catch (err) {
@@ -1351,8 +1377,10 @@
       return { parsed, usedModel: usedModel || preferredModel || "gemini" };
     }
 
-    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel) {
-      const prompt = [
+    async function translatePdfWithGemini_(pdfText, fallbackName, apiKey, selectedModel, pdfBase64 = "") {
+      const prompt = (pdfBase64
+        ? "Dokumen SDS terlampir sebagai file PDF (halamannya berupa gambar, tanpa teks). Baca seluruh halaman, termasuk tabel dan kotak NFPA.\n"
+        : "") + [
         "Terjemahkan dan ekstrak informasi dokumen SDS berikut ke Bahasa Indonesia secara lengkap mencakup Seksi 1 sampai Seksi 16 sesuai template SDS internal.",
         "Kembalikan HANYA objek JSON valid tanpa markdown fence, dengan key persis:",
         "nama_bahan, kode_produk, supplier, tgl_dibuat, kata_sinyal, simbol_ghs, pernyataan_bahaya, skor_kesehatan, skor_kebakaran, skor_reaktivitas, seksi_3_komposisi, seksi_4_p3k, seksi_5_kebakaran, seksi_6_tumpahan, penanganan, penyimpanan, apd_napas, apd_tangan, apd_mata, apd_kulit, seksi_9_fisik_kimia, seksi_10_stabilitas, seksi_11_toksikologi, seksi_12_ekologi, seksi_13_limbah, transport_imdg, seksi_15_peraturan, seksi_16_lainnya, sections_map.",
@@ -1365,10 +1393,10 @@
         PDF_DETAIL_TABLES.map((t) => `detail.${t[0]}: [${t[2].join(", ")}]`).join("; "),
         `Nama file fallback: ${fallbackName}`,
         "Isi teks PDF:",
-        pdfText.slice(0, 60000)
+        pdfBase64 ? "(lihat file PDF terlampir)" : pdfText.slice(0, 60000)
       ].join("\n");
 
-      const { parsed, usedModel } = await runGeminiWithFallback_(prompt, apiKey, selectedModel);
+      const { parsed, usedModel } = await runGeminiWithFallback_(prompt, apiKey, selectedModel, pdfBase64);
       const base = heuristicMapPdfTextToTemplate_(pdfText, fallbackName);
       const mergedSections = Object.assign({}, DEFAULT_FIELD_SECTIONS, parsed.sections_map || {});
       const out = translateDraftFieldsToId_(Object.assign(base, parsed, { sections_map: mergedSections }));
@@ -1380,6 +1408,26 @@
       const fallbackName = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim() || "Dokumen SDS";
       const pdfText = await extractPdfText_(file);
       const detectedSections = detectDetectedSections_(pdfText);
+
+      // PDF tanpa teks (hasil scan / "Print to PDF"): kirim filenya langsung ke Gemini agar dibaca dari gambarnya
+      if (!pdfText && apiKey) {
+        if (file.size > 15 * 1024 * 1024) {
+          addProgressNote("PDF tanpa teks dan lebih dari 15 MB — terlalu besar dibaca Gemini, perlu input manual.");
+        } else {
+          try {
+            addProgressNote("PDF tidak punya layer teks — dibaca Gemini dari gambar halaman.");
+            const b64 = String(await fileToBase64(file)).split(",").pop();
+            const gemRes = await translatePdfWithGemini_("", fallbackName, apiKey, selectedModel, b64);
+            return {
+              parsed: gemRes,
+              detectedSections: [],
+              sourceMode: `Gemini AI membaca gambar PDF (${gemRes._geminiModel || "16 Seksi"})`
+            };
+          } catch (err) {
+            addProgressNote("Gemini gagal membaca gambar PDF (" + ((err && err.message) || "Error tidak diketahui") + ").");
+          }
+        }
+      }
 
       if (!pdfText) {
         return {
